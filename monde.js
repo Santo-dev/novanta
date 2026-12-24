@@ -584,8 +584,8 @@ export function creer(canvas) {
 export const monde = {
   /* En vestiaire, le cadrage glisse vers ses nouvelles marges ; sec = tout de suite */
   marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); pris = false; }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, decrocher(v) { pris = v; }, get decroche() { return pris; }, tourner() { const o = portant[round(pos)]; if (o) { pris = true; o.vl += 8; } },
-  /* Ouverture de l'app : les maillots attendent hors champ, puis glissent un à un sur la barre */
-  pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .05 + min(i, 6) * .15; }); },
+  /* Ouverture de l'app : la barre reste vide un instant, puis les maillots glissent un à un sur la barre */
+  pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .8 + min(i, 6) * .32; }); },
   get yBarre() { return (1 - new V3(0, 0, 0).project(cam).y) / 2 * H; },
   gel(v) { gele = v; }, gestes, son: foule, scene(s) { scene = s; gele = false; reveil(); cam.near = s === 'stade' ? .4 : .05; cam.far = s === 'stade' ? 1600 : 60; cam.updateProjectionMatrix(); dernierFoyer = -1; if (s === 'vestiaire') finAction(); }, stade(k) { construireStade(k); }, spot: allerA, entrer() { oeil.p.set(-190, 120, 260); oeil.t.set(0, 0, 0); oeil.ang = .55; }, rejouer, compo: compo3D, finAction, vue(v) { vue = v; if (action) oeil.vit = 9; }, pause(v) { if (action) action.pause = v; }, get temps() { return action ? borne(action.t / (action.T2 + 3.8), 0, 1) : 0; },
   mode(n) { if (n === nuit) return; nuit = n; if (R) lumiere(); if (stade) construireStade(stade.userData.k); }, set surFoyer(f) { surFoyer = f; }, set surTouche(f) { surTouche = f; }, set surFin(f) { surFin = f; },
