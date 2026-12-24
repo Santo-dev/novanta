@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gantari:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script>/* thème : choix enregistré, sinon celui de l'appareil */
 {const R=document.documentElement;let p='auto';try{p=JSON.parse(localStorage.getItem('novanta')||'{}').theme||'auto'}catch{}
 const h=R.dataset.theme;const bande=()=>{const e=screen.height-innerHeight,s=parseFloat(getComputedStyle(document.querySelector('header')).paddingTop)-10;R.classList.toggle('bande',!!navigator.standalone&&innerHeight>innerWidth&&e>20&&e<100&&s>20)};
@@ -43,12 +43,12 @@ if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)
   <button data-aller="classement"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20v-6h4.700M9.700 20V6h4.600v14M14.300 11H19v9"/></svg>Classement</button>
 </nav>
 <dialog id="reglages"></dialog>
-<script src="data.js?v=5"></script>
-<script src="matchs.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="matchs.js?v=6"></script>
 <script src="logos.js"></script>
-<script src="kits.js?v=5"></script>
-<script src="stades.js?v=5"></script>
-<script src="donnees.js?v=5"></script>
-<script type="module" src="app.js?v=5"></script>
+<script src="kits.js?v=6"></script>
+<script src="stades.js?v=6"></script>
+<script src="donnees.js?v=6"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

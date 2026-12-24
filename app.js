@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=5';
+import { creer, monde } from './monde.js?v=6';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -30,27 +30,27 @@ function mesurer() {
   $('panneau').style.minHeight = liste ? dispo + 'px' : ''; const lst = C.querySelector('.lst'); if (lst) lst.style.minHeight = large() ? '' : dispo - 118 + 'px';
   const nat = $('panneau').offsetHeight, part = { matchs: .68, classement: .62, match: .68 }[ici.e] || 1;
   const seg = C.querySelector('.parc'), y0 = C.getBoundingClientRect().top - $('poignee').offsetHeight - 1, base = e => e.getBoundingClientRect().bottom - y0, club = seg && !large();
-  /* Vestiaire : l'essentiel (niveau 0), puis la fiche du club (niveau 1), puis la liste des matchs (niveau 2) */
+  /* Vestiaire : seul l'essentiel dépasse en bas ; le reste apparaît en montant la feuille */
   const vu = plein ? nat : club ? base(C.querySelector('.essentiel')) + 14 : large() ? Math.min(nat, dispo) : Math.min(nat, dispo * part), sb = innerHeight - F.offsetTop - F.offsetHeight, bas = large() ? 0 : vu + sb;
-  fiche1 = club ? Math.round(Math.min(dispo * .72, base(seg.previousElementSibling) + seg.offsetHeight + 6) - vu) : 0; if (!club) niveau = 0;
+  ouvert1 = club ? Math.round(Math.max(0, dispo - vu)) : 0; if (!club) ouvert = false;
   $('vide').style.height = Math.max(0, dispo - vu) + 'px'; B.classList.toggle('court', nat <= vu + 2);
   E.style.setProperty('--bas', bas + 'px'); cadre(bas + (plein ? 0 : 6));
 }
-/* Marges de la 3D : maillots en grand à l'accueil, plus petits quand la fiche est montée */
-let niveau = 0, fiche1 = 0, basVu = 0;
-function cadre(b = basVu) { basVu = b; const accueil = fiche1 && !niveau; monde.marges(large() || PLEIN.includes(ici.e) ? 64 : F.offsetTop + 2, b + (niveau ? fiche1 : 0), large() ? 446 : 0, !!accueil); }
+/* Vestiaire : la feuille est soit en bas (maillots en grand), soit entièrement montée (ouvert). La 3D garde toujours le même cadrage */
+let ouvert = false, ouvert1 = 0;
+function cadre(b) { monde.marges(large() || PLEIN.includes(ici.e) ? 64 : F.offsetTop + 2, b, large() ? 446 : 0, ouvert1 > 0); }
 function voile(f) { const v = $('voile'); v.classList.add('on'); setTimeout(() => { f(); setTimeout(() => v.classList.remove('on'), 90); }, 290); }
 function aller(s, retour) {
   const avantPlein = PLEIN.includes(ici.e), apres = PLEIN.includes(s.e);
   if (!retour) { if (['vestiaire', 'matchs', 'classement'].includes(s.e) && !s.garde) pile = []; else pile.push({ ...ici, y: F.scrollTop }); }
-  ici = s; niveau = !retour && s.e === 'vestiaire' && s.garde ? 1 : 0; B.dataset.ecran = s.e; B.classList.toggle('plein', apres); $('retour').hidden = !pile.length; $('son').hidden = !['stade', 'buts'].includes(s.e); if ($('son').hidden) monde.son(false); else if ($('son').ariaPressed === 'true') monde.son(true); $('logo').hidden = !!pile.length;
+  ici = s; ouvert = false; B.dataset.ecran = s.e; B.classList.toggle('plein', apres); $('retour').hidden = !pile.length; $('son').hidden = !['stade', 'buts'].includes(s.e); if ($('son').hidden) monde.son(false); else if ($('son').ariaPressed === 'true') monde.son(true); $('logo').hidden = !!pile.length;
   const n = ['vestiaire', 'matchs', 'classement'].indexOf(pile[0]?.e ?? (s.e === 'match' ? 'matchs' : s.e)); $('onglets').style.setProperty('--n', Math.max(0, n)); document.querySelectorAll('[data-aller]').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('titre').innerHTML = ''; aide(''); F.scrollTop = 0;
   if (apres || avantPlein) { B.classList.add('attente'); voile(() => { B.classList.remove('attente'); dessiner(true); }); } else dessiner(true);
   if (apres && !avantPlein) C.innerHTML = '';
 }
 const reculer = () => { const s = pile.pop(); if (s) aller(s, true); };
-function dessiner(neuf) { const n = niveau; ECRANS[ici.e](neuf); mesurer(); if (n && fiche1 && !ici.y) { niveau = n; if (n === 1) F.scrollTop = fiche1; cadre(); } if (neuf) { F.classList.remove('neuf'); void F.offsetWidth; F.classList.add('neuf'); if (ici.y) { F.scrollTop = ici.y; ici.y = 0; situer(); } } }
+function dessiner(neuf) { const o = ouvert, y = F.scrollTop; ECRANS[ici.e](neuf); mesurer(); if (o && ouvert1 && !ici.y) { ouvert = true; F.scrollTop = Math.max(ouvert1, y); } if (neuf) { F.classList.remove('neuf'); void F.offsetWidth; F.classList.add('neuf'); if (ici.y) { F.scrollTop = ici.y; ici.y = 0; situer(); } } }
 const teinter = (id, geant) => { E.style.setProperty('--c', '#' + teinte(id)); if (geant !== undefined) { const g = $('geant'); g.textContent = geant; g.style.setProperty('--g', Math.min(46, 150 / Math.max(3, geant.length)) * (large() ? .55 : 1) + 'vw'); } };
 
 /* ---------- vestiaire ---------- */
@@ -196,13 +196,13 @@ async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await compl
 async function choisirJour(j) { sel = j; const y = F.scrollTop; dessiner(true); F.scrollTop = Math.min(y, $('vide').offsetHeight); if (direct) try { await charger(j); if (sel === j && ici.e === 'matchs') dessiner(true); } catch {} }
 document.addEventListener('click', e => {
   /* À l'accueil, toucher la zone du club ouvre d'abord sa fiche */
-  if (fiche1 && !niveau && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('[data-rail]')) return monter(1);
+  if (ouvert1 && !ouvert && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('[data-rail]')) return monter(true);
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (d.aller && d.aller === ici.e && F.scrollTop > 20) fiche1 ? monter(0) : glisser(0);
+  if (d.aller && d.aller === ici.e && F.scrollTop > 20) ouvert1 ? monter(false) : glisser(0);
   else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : { e: 'classement', l: 'ita.1' });
   else if (b.id === 'logo') aller({ e: 'vestiaire', l: 'favoris', i: 1 });
   else if (b.id === 'retour') reculer();
-  else if (b.id === 'poignee') fiche1 ? monter(F.scrollTop > 20 ? 0 : 1) : glisser(F.scrollTop > 20 ? 0 : cran());
+  else if (b.id === 'poignee') ouvert1 ? monter(F.scrollTop <= 20) : glisser(F.scrollTop > 20 ? 0 : cran());
   else if (b.id === 'mode') { prefs.theme = nuit() ? 'jour' : 'nuit'; garder(); theme(); }
   else if (b.id === 'son') { const v = b.ariaPressed !== 'true'; b.ariaPressed = v; b.ariaLabel = v ? 'Couper l’ambiance du stade' : 'Activer l’ambiance du stade'; monde.son(v); }
   else if (b.id === 'reg') { reglages(); $('reglages').showModal(); }
@@ -230,10 +230,10 @@ document.addEventListener('click', e => {
   else if (d.e) { const [l, id] = d.e.split('|'); prefs[l] = +id; garder(); for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); if (['vestiaire', 'matchs', 'classement'].includes(ici.e)) dessiner(true); if (direct) completerFavs().then(() => ici.e === 'vestiaire' && dessiner(true)); }
 });
 monde.surFoyer = (k, i) => {
-  if (ici.e === 'vestiaire') { if (ici.i === i) return; ici.i = i; const s = C.querySelector('.chips')?.scrollLeft, y = F.scrollTop; dessiner(); C.querySelector('.chips').scrollLeft = s; if (niveau === 2) F.scrollTop = y; C.classList.remove('change'); void C.offsetWidth; C.classList.add('change'); }
+  if (ici.e === 'vestiaire') { if (ici.i === i) return; ici.i = i; const s = C.querySelector('.chips')?.scrollLeft; dessiner(); C.querySelector('.chips').scrollLeft = s; C.classList.remove('change'); void C.offsetWidth; C.classList.add('change'); }
   else if (ici.e === 'classement') { if (ici.i === i) return; const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (l[ici.i]?.id === prefs[ici.l]) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id)); const f = F.getBoundingClientRect(), t = T[i].getBoundingClientRect(), bas = f.bottom - 60; if (t.bottom > bas) F.scrollBy({ top: t.bottom - bas, behavior: 'smooth' }); else if (t.top < f.top + 60) F.scrollBy({ top: t.top - f.top - 60, behavior: 'smooth' }); }
 };
-monde.surTouche = (q, k) => { if (q === 'focus') { if (ici.e === 'vestiaire' && fiche1 && !niveau) { monter(1); return true; } return false; } if (q === 'decroche') aide(k.dosNum ? 'Glisse pour le tourner, au dos : sa place' : 'Glisse pour le tourner'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
+monde.surTouche = (q, k) => { if (q === 'focus') { if (ici.e === 'vestiaire' && ouvert1) { monter(true); return true; } return false; } if (q === 'decroche') aide(k.dosNum ? 'Glisse pour le tourner, au dos : sa place' : 'Glisse pour le tourner'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
 setInterval(() => { const p = $('prog'); if (p) p.style.transform = `scaleX(${monde.temps})`; }, 60);
 /* Deux positions de repos : l'aperçu (0) et la liste (cran). On rejoint l'une ou l'autre selon le sens du doigt */
 const cran = () => { const s = C.querySelector('.parc'); return Math.min(F.scrollHeight - F.clientHeight, s ? Math.round(F.scrollTop + s.previousElementSibling.getBoundingClientRect().bottom - F.getBoundingClientRect().top + 4) : $('vide').offsetHeight); };
@@ -241,17 +241,14 @@ let glisse = 0, doigt = false, sens = 0, yAv = 0;
 function glisser(y) { cancelAnimationFrame(glisse); y = Math.max(0, Math.min(y, F.scrollHeight - F.clientHeight)); const y0 = F.scrollTop, t0 = performance.now(), T = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 300; const pas = t => { const u = Math.min(1, Math.max(0, (t - t0) / T)); F.scrollTop = y0 + (y - y0) * (1 - (1 - u) ** 3); glisse = u < 1 ? requestAnimationFrame(pas) : 0; }; glisse = requestAnimationFrame(pas); }
 function poser() {
   if (doigt || glisse || large() || PLEIN.includes(ici.e)) return; const y = F.scrollTop, k = cran();
-  if (!fiche1) { if (y > 3 && y < k - 3) glisser(sens < 0 ? 0 : k); return; }
-  const P = [0, fiche1, k]; if (y >= k - 3 || P.some(p => Math.abs(y - p) <= 3)) return situer();
-  const n = sens < 0 ? P.findLastIndex(p => p < y) : P.findIndex(p => p > y); n < 2 ? monter(n) : glisser(k);
+  if (ouvert1) { if (y > 3 && y < ouvert1 - 3) monter(sens >= 0); else situer(); } else if (y > 3 && y < k - 3) glisser(sens < 0 ? 0 : k);
 }
-/* Niveau où se trouve la feuille ; la 3D se recadre une fois le défilement fini */
-function situer() { if (!fiche1) return; const y = F.scrollTop, n = y < fiche1 / 2 ? 0 : y < (fiche1 + cran()) / 2 ? 1 : 2; if (n !== niveau) { niveau = n; if (!n) monde.decrocher(false); cadre(); } }
-/* Va d'un niveau à l'autre sans défiler : la feuille est posée à l'arrivée et le glissement est confié à la carte graphique, la 3D bouge en même temps */
+function situer() { if (!ouvert1) return; ouvert = F.scrollTop > ouvert1 / 2; if (ouvert) monde.decrocher(false); }
+/* Monte ou descend la feuille sans défiler : elle est posée à l'arrivée et le glissement est confié à la carte graphique */
 let pose = 0;
-function monter(n) {
-  const y = F.scrollTop, k = n ? fiche1 : 0; cancelAnimationFrame(glisse); glisse = 0; pose = performance.now(); F.scrollTop = k; yAv = k; F.classList.remove('colle'); niveau = n; if (!n) monde.decrocher(false); cadre(); monde.gel(false); aide('');
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('panneau').animate([{ transform: `translateY(${F.scrollTop - y}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.22,1,.3,1)' });
+function monter(v) {
+  const y = F.scrollTop; cancelAnimationFrame(glisse); glisse = 0; pose = performance.now(); F.scrollTop = yAv = v ? ouvert1 : 0; F.classList.remove('colle'); ouvert = v; monde.decrocher(false); monde.gel(false); aide(''); clearTimeout(tDef); tDef = setTimeout(repos, 540);
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('panneau').animate([{ transform: `translateY(${F.scrollTop - y}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.3,1)' });
 }
 addEventListener('touchstart', () => { doigt = true; sens = 0; cancelAnimationFrame(glisse); glisse = 0; }, { passive: true, capture: true });
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.touches.length) { doigt = false; clearTimeout(tDef); tDef = setTimeout(repos, 130); } }, { passive: true, capture: true });
@@ -280,7 +277,7 @@ sombre.addEventListener('change', theme); const oTheme = new MutationObserver(th
 /* ---------- ouverture : le logo se dessine, ses traits deviennent la barre du portant, les maillots arrivent, puis les infos ---------- */
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));
 async function ouvrir() {
-  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Touche le maillot pour ouvrir sa fiche'); };
+  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Touche pour les infos, maintiens pour tourner'); };
   if (!O || location.hash === '#test' || matchMedia('(prefers-reduced-motion:reduce)').matches) return fini();
   let passer; const touche = new Promise(ok => { passer = ok; }); O.addEventListener('pointerdown', passer, { once: true });
   /* Tout se prépare derrière le logo : police, écussons, textures */

@@ -17,7 +17,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Fluidité avant tout. Jamais de flou au-dessus de la 3D sur téléphone. La 3D se fige pendant le défilement.
 - La hauteur de la feuille ne doit jamais changer pendant le défilement : pas de cartes qui se transforment. Garder les cartes « Matchs joués / À venir » avec leurs petits logos.
 - On doit pouvoir défiler depuis n'importe quelle zone et revenir facilement à l'aperçu.
-- Vestiaire, trois positions de la feuille : accueil (maillots en grand, choix du championnat, club, forme, prochain et dernier match), suite (stade, buts, matchs joués et à venir : maillot ou zone touchés, ou feuille tirée), liste des matchs. Rien d'autre à l'accueil.
+- Vestiaire, deux positions de la feuille : accueil (maillots en grand, choix du championnat, club, forme, prochain et dernier match), ou feuille entièrement montée avec toutes les infos (maillot ou zone touchés, ou feuille tirée). Pas de vue intermédiaire : les maillots ne rétrécissent jamais. Appui long sur le maillot : on le tourne.
 - Ouverture de l'app : `#intro` dans `index.html`, `ouvrir()` dans `app.js`. N'animer que `transform` et `opacity`. Ordre : logo, barre vide, maillots un par un, infos. Pas d'ouverture avec `#test`.
 - À chaque mise en ligne, augmenter `?v=` partout (`index.html` et l'import de `monde.js` dans `app.js`) : l'app s'en sert pour se mettre à jour seule.
 - Maillots : une seule surface lisse (`vol` dans `monde.js`), épaules pleines comme portées, une coupe par col (rond, v, polo).

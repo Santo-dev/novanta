@@ -556,23 +556,25 @@ function pas(dt) {
   else { vent.value += dt; if (action) jouerAction(dt); camStade(dt, tps); R.render(SS, cam); }
 }
 function gestes(el) {
-  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let x0, y0, t0, bouge;
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let x0, y0, t0, bouge, tLong;
   const viser = e => { v2.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(v2, cam); };
-  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); bouge = 0; reveil(); gele = false; prise = { pos, x: x0, o: null }; if (scene === 'vestiaire') { viser(e); prise.o = ray.intersectObjects(portant.map(o => o.m))[0]?.object.userData.maillot || null; tenu = pris || mode === 'duel'; } el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); bouge = 0; reveil(); gele = false; prise = { pos, x: x0, o: null }; if (scene === 'vestiaire') { viser(e); prise.o = ray.intersectObjects(portant.map(o => o.m))[0]?.object.userData.maillot || null; tenu = pris || mode === 'duel';
+      /* Appui long sur le maillot du milieu : on le décroche et il suit le doigt */
+      clearTimeout(tLong); if (mode === 'rail' && !pris && prise.o && prise.o === portant[round(pos)]) tLong = setTimeout(() => { if (prise && bouge < 8) { pris = tenu = true; cible = round(pos); surTouche?.('decroche', prise.o.k); } }, 380); } el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => {
     if (!prise) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = e.clientX; y0 = e.clientY; bouge += hypot(dx, dy);
     if (scene === 'vestiaire') { if (tenu) { const o = pris ? portant[round(pos)] : prise.o; if (o) { o.libre += dx * .011; o.vl = dx * .011 * 45; o.va += dx * .012; } } else if (mode === 'rail') { const d = -dx / (min(W - gauche - droite, 620) * .3); pos = borne(pos + d, -.35, portant.length - .65); prise.v = mel(prise.v || 0, d, .5); } }
     else if (!action) { if (oeil.orbite) { oeil.ang -= dx * .006; oeil.ha = borne(oeil.ha + dy * .004, .12, 1.45); } else { oeil.yaw += dx * .0042; oeil.pit = borne(oeil.pit + dy * .0036, -1.2, 1.2); } }
   });
   const fin = e => {
-    if (!prise) return; const p = prise; prise = null; tenu = false; const clic = bouge < 8 && performance.now() - t0 < 500;
+    clearTimeout(tLong); if (!prise) return; const p = prise; prise = null; tenu = false; const clic = bouge < 8 && performance.now() - t0 < 370;
     if (scene === 'vestiaire') {
       if (mode === 'rail') cible = borne(round(pos + borne((p.v || 0) * 9, -2.5, 2.5)), 0, portant.length - 1);
       if (clic && mode === 'rail') { const i = portant.indexOf(p.o); if (pris) { if (i !== round(pos)) pris = false; else { p.o.vl += 9; } } else if (i >= 0) { if (i === round(pos)) { if (surTouche?.('focus', p.o.k)) return; pris = true; surTouche?.('decroche', p.o.k); } else cible = i; } }
       else if (clic && p.o) surTouche?.('maillot', p.o.k);
     } else if (clic && !action && stade && oeil.spot !== 'compo') { viser(e); const h = ray.intersectObjects([...stade.children, ...(toitU < .5 ? toitG.children : [])].filter(o => o.isMesh), false)[0]; if (h && h.distance < 620) { const q = h.point.clone(); if (abs(q.x) < 330 && abs(q.z) < 300) { const d = new V3(-q.x, 0, -q.z); const vise = q.y < .6 ? new V3(q.x < 0 ? 52 : -52, 5, 0) : new V3(0, 0, 0); q.y = max(q.y, 0) + 1.8; if (q.y > 2.6) q.add(d.normalize().multiplyScalar(1.2)); if (q.distanceTo(vise) < 8) vise.set(0, 5, 0); oeil.spot = 'libre'; oeil.fov = 64; oeil.vit = 2; regard(q, vise); surTouche?.('balade'); } } }
   };
-  el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', () => { prise = null; tenu = false; cible = borne(round(pos), 0, max(0, portant.length - 1)); });
+  el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', () => { clearTimeout(tLong); prise = null; tenu = false; cible = borne(round(pos), 0, max(0, portant.length - 1)); });
   el.addEventListener('wheel', e => { const p = el.parentElement; if (el !== R.domElement && abs(e.deltaY) > abs(e.deltaX) && p.scrollHeight > p.clientHeight + 2) return; if (scene === 'vestiaire' && mode === 'rail' && !pris) { e.preventDefault(); clearTimeout(gestes.t); pos = cible = borne(pos + (abs(e.deltaX) > abs(e.deltaY) ? e.deltaX : e.deltaY) * .0035, 0, portant.length - 1); gestes.t = setTimeout(() => { cible = round(pos); }, 120); } else if (scene === 'stade' && oeil.orbite) { e.preventDefault(); oeil.d = borne(oeil.d + e.deltaY * .15, 80, 420); } }, { passive: false });
 }
 function lumiere() { lumV.intensity = nuit ? 1.5 : 1.75; lumR.intensity = nuit ? 2.6 : .8; SV.environmentIntensity = nuit ? .35 : .5; metal.color.set(nuit ? 0x8fa3cc : 0xb4bdcc); cintreM.color.set(nuit ? 0x55648c : 0x20283c); }
