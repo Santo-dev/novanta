@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=3';
+import { creer, monde } from './monde.js?v=4';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -28,23 +28,29 @@ function aide(t) { const a = $('aide'); clearTimeout(tAide); a.textContent = t; 
 function mesurer() {
   const plein = PLEIN.includes(ici.e), dispo = plein ? 0 : F.clientHeight, liste = ['vestiaire', 'matchs', 'classement', 'match'].includes(ici.e) && !large();
   $('panneau').style.minHeight = liste ? dispo + 'px' : ''; const lst = C.querySelector('.lst'); if (lst) lst.style.minHeight = large() ? '' : dispo - 118 + 'px';
-  const nat = $('panneau').offsetHeight, part = { vestiaire: 1, matchs: .68, classement: .62, match: .68 }[ici.e] || 1;
-  const seg = C.querySelector('.parc'), vu = plein ? nat : seg && !large() ? Math.min(dispo * .7, seg.getBoundingClientRect().bottom - $('panneau').getBoundingClientRect().top + 8) : large() ? Math.min(nat, dispo) : Math.min(nat, dispo * part), sb = innerHeight - F.getBoundingClientRect().bottom, bas = large() ? 0 : vu + sb;
+  const nat = $('panneau').offsetHeight, part = { matchs: .68, classement: .62, match: .68 }[ici.e] || 1;
+  const seg = C.querySelector('.parc'), y0 = C.getBoundingClientRect().top - $('poignee').offsetHeight - 1, base = e => e.getBoundingClientRect().bottom - y0, club = seg && !large();
+  /* Vestiaire : l'essentiel (niveau 0), puis la fiche du club (niveau 1), puis la liste des matchs (niveau 2) */
+  const vu = plein ? nat : club ? base(C.querySelector('.essentiel')) + 14 : large() ? Math.min(nat, dispo) : Math.min(nat, dispo * part), sb = innerHeight - F.offsetTop - F.offsetHeight, bas = large() ? 0 : vu + sb;
+  fiche1 = club ? Math.round(Math.min(dispo * .72, base(seg.previousElementSibling) + seg.offsetHeight + 6) - vu) : 0; if (!club) niveau = 0;
   $('vide').style.height = Math.max(0, dispo - vu) + 'px'; B.classList.toggle('court', nat <= vu + 2);
-  E.style.setProperty('--bas', bas + 'px'); monde.marges(64, bas + (plein ? 0 : 6), large() ? 446 : 0);
+  E.style.setProperty('--bas', bas + 'px'); cadre(bas + (plein ? 0 : 6));
 }
+/* Marges de la 3D : maillots en grand à l'accueil, plus petits quand la fiche est montée */
+let niveau = 0, fiche1 = 0, basVu = 0;
+function cadre(b = basVu) { basVu = b; const accueil = fiche1 && !niveau; monde.marges(accueil ? F.offsetTop + 2 : 64, b + (niveau ? fiche1 : 0), large() ? 446 : 0, !!accueil); }
 function voile(f) { const v = $('voile'); v.classList.add('on'); setTimeout(() => { f(); setTimeout(() => v.classList.remove('on'), 90); }, 290); }
 function aller(s, retour) {
   const avantPlein = PLEIN.includes(ici.e), apres = PLEIN.includes(s.e);
   if (!retour) { if (['vestiaire', 'matchs', 'classement'].includes(s.e) && !s.garde) pile = []; else pile.push({ ...ici, y: F.scrollTop }); }
-  ici = s; B.dataset.ecran = s.e; B.classList.toggle('plein', apres); $('retour').hidden = !pile.length; $('son').hidden = !['stade', 'buts'].includes(s.e); if ($('son').hidden) monde.son(false); else if ($('son').ariaPressed === 'true') monde.son(true); $('logo').hidden = !!pile.length;
+  ici = s; niveau = !retour && s.e === 'vestiaire' && s.garde ? 1 : 0; B.dataset.ecran = s.e; B.classList.toggle('plein', apres); $('retour').hidden = !pile.length; $('son').hidden = !['stade', 'buts'].includes(s.e); if ($('son').hidden) monde.son(false); else if ($('son').ariaPressed === 'true') monde.son(true); $('logo').hidden = !!pile.length;
   const n = ['vestiaire', 'matchs', 'classement'].indexOf(pile[0]?.e ?? (s.e === 'match' ? 'matchs' : s.e)); $('onglets').style.setProperty('--n', Math.max(0, n)); document.querySelectorAll('[data-aller]').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('titre').innerHTML = ''; aide(''); F.scrollTop = 0;
   if (apres || avantPlein) { B.classList.add('attente'); voile(() => { B.classList.remove('attente'); dessiner(true); }); } else dessiner(true);
   if (apres && !avantPlein) C.innerHTML = '';
 }
 const reculer = () => { const s = pile.pop(); if (s) aller(s, true); };
-function dessiner(neuf) { ECRANS[ici.e](neuf); mesurer(); if (neuf) { F.classList.remove('neuf'); void F.offsetWidth; F.classList.add('neuf'); if (ici.y) { F.scrollTop = ici.y; ici.y = 0; } } }
+function dessiner(neuf) { const n = niveau; ECRANS[ici.e](neuf); mesurer(); if (n && fiche1 && !ici.y) { niveau = n; if (n === 1) F.scrollTop = fiche1; cadre(); } if (neuf) { F.classList.remove('neuf'); void F.offsetWidth; F.classList.add('neuf'); if (ici.y) { F.scrollTop = ici.y; ici.y = 0; situer(); } } }
 const teinter = (id, geant) => { E.style.setProperty('--c', '#' + teinte(id)); if (geant !== undefined) { const g = $('geant'); g.textContent = geant; g.style.setProperty('--g', Math.min(46, 150 / Math.max(3, geant.length)) * (large() ? .55 : 1) + 'vw'); } };
 
 /* ---------- vestiaire ---------- */
@@ -55,9 +61,10 @@ const butsClub = id => passes(id).flatMap(m => buts(m).filter(e => e.eq === id).
 function panneauClub(id) {
   const p = place(id), n = avenir(id)[0], d = passes(id)[0], nb = butsClub(id).length, l = ligueDe(id);
   const chips = `<div class="chips" role="group" aria-label="Maillots affichés">${[['favoris', 'Mes équipes'], ...Object.entries(PRO)].map(([k, t]) => `<button data-rail="${k}" aria-pressed="${ici.l === k}">${t}</button>`).join('')}</div>`;
-  return chips + `<div class="club"><div><h1>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
-    `<div class="duo">${n ? `<button class="tuile" data-m="${esc(n.id)}"><small>Prochain match</small>${img(adv(n, id))}<strong class="j">${jmoins(n)}</strong><b>${n.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(n, id)))}</b><em>${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}</em></button>` : ''}${d ? `<button class="tuile" data-m="${esc(d.id)}"><small>Dernier match</small>${img(adv(d, id))}<strong>${d.h.s}-${d.a.s}</strong><b>${d.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(d, id)))}</b><em>${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}</em></button>` : ''}</div>` +
-    `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + parcoursClub(id);
+  const ligne = (m, t) => { const o = adv(m, id), fini = m.etat === 'post', r = fini && resultat(m, id); return `<button class="carte" data-m="${esc(m.id)}">${img(o)}<span><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(o))}</b><small>${t}, ${dcourt(m)}${fini ? '' : m.flou ? ', à confirmer' : ', ' + hh(m)}</small></span><strong class="${fini ? r : 'j'}">${fini ? `${m.h.s}-${m.a.s}` : jmoins(m)}</strong></button>`; };
+  const dernier = d && ligne(d, { V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]), prochain = n && ligne(n, n.etat === 'in' ? 'En ce moment' : 'Prochain match');
+  return `<div class="essentiel"><div class="club"><div><h1>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>${dernier || prochain || ''}</div>${dernier && prochain || ''}` +
+    `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + chips + parcoursClub(id);
 }
 /* Parcours du club : matchs joués, puis à venir, sous l'aperçu */
 function parcoursClub(id) {
@@ -187,12 +194,14 @@ function reglages() {
 async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await completer(parId.get(id)); if (ici.e === 'match' && ici.m === id) dessiner(); } catch {} }
 async function choisirJour(j) { sel = j; const y = F.scrollTop; dessiner(true); F.scrollTop = Math.min(y, $('vide').offsetHeight); if (direct) try { await charger(j); if (sel === j && ici.e === 'matchs') dessiner(true); } catch {} }
 document.addEventListener('click', e => {
+  /* À l'accueil, toucher la zone du club ouvre d'abord sa fiche */
+  if (fiche1 && !niveau && F.scrollTop < 20 && e.target.closest('#panneau')) return monter(1);
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (d.aller && d.aller === ici.e && F.scrollTop > 20) glisser(0);
+  if (d.aller && d.aller === ici.e && F.scrollTop > 20) fiche1 ? monter(0) : glisser(0);
   else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : { e: 'classement', l: 'ita.1' });
   else if (b.id === 'logo') aller({ e: 'vestiaire', l: 'favoris', i: 1 });
   else if (b.id === 'retour') reculer();
-  else if (b.id === 'poignee') glisser(F.scrollTop > 20 ? 0 : cran());
+  else if (b.id === 'poignee') fiche1 ? monter(F.scrollTop > 20 ? 0 : 1) : glisser(F.scrollTop > 20 ? 0 : cran());
   else if (b.id === 'mode') { prefs.theme = nuit() ? 'jour' : 'nuit'; garder(); theme(); }
   else if (b.id === 'son') { const v = b.ariaPressed !== 'true'; b.ariaPressed = v; b.ariaLabel = v ? 'Couper l’ambiance du stade' : 'Activer l’ambiance du stade'; monde.son(v); }
   else if (b.id === 'reg') { reglages(); $('reglages').showModal(); }
@@ -220,22 +229,35 @@ document.addEventListener('click', e => {
   else if (d.e) { const [l, id] = d.e.split('|'); prefs[l] = +id; garder(); for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); if (['vestiaire', 'matchs', 'classement'].includes(ici.e)) dessiner(true); if (direct) completerFavs().then(() => ici.e === 'vestiaire' && dessiner(true)); }
 });
 monde.surFoyer = (k, i) => {
-  if (ici.e === 'vestiaire') { if (ici.i === i) return; ici.i = i; const s = C.querySelector('.chips')?.scrollLeft; dessiner(); C.querySelector('.chips').scrollLeft = s; }
+  if (ici.e === 'vestiaire') { if (ici.i === i) return; ici.i = i; const s = C.querySelector('.chips')?.scrollLeft, y = F.scrollTop; dessiner(); C.querySelector('.chips').scrollLeft = s; if (niveau === 2) F.scrollTop = y; C.classList.remove('change'); void C.offsetWidth; C.classList.add('change'); }
   else if (ici.e === 'classement') { if (ici.i === i) return; const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (l[ici.i]?.id === prefs[ici.l]) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id)); const f = F.getBoundingClientRect(), t = T[i].getBoundingClientRect(), bas = f.bottom - 60; if (t.bottom > bas) F.scrollBy({ top: t.bottom - bas, behavior: 'smooth' }); else if (t.top < f.top + 60) F.scrollBy({ top: t.top - f.top - 60, behavior: 'smooth' }); }
 };
-monde.surTouche = (q, k) => { if (q === 'decroche') aide(k.dosNum ? 'Glisse pour le tourner, au dos : sa place' : 'Glisse pour le tourner'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
+monde.surTouche = (q, k) => { if (q === 'focus') { if (ici.e === 'vestiaire' && fiche1 && !niveau) { monter(1); return true; } return false; } if (q === 'decroche') aide(k.dosNum ? 'Glisse pour le tourner, au dos : sa place' : 'Glisse pour le tourner'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
 setInterval(() => { const p = $('prog'); if (p) p.style.transform = `scaleX(${monde.temps})`; }, 60);
 /* Deux positions de repos : l'aperçu (0) et la liste (cran). On rejoint l'une ou l'autre selon le sens du doigt */
 const cran = () => { const s = C.querySelector('.parc'); return Math.min(F.scrollHeight - F.clientHeight, s ? Math.round(F.scrollTop + s.previousElementSibling.getBoundingClientRect().bottom - F.getBoundingClientRect().top + 4) : $('vide').offsetHeight); };
 let glisse = 0, doigt = false, sens = 0, yAv = 0;
 function glisser(y) { cancelAnimationFrame(glisse); y = Math.max(0, Math.min(y, F.scrollHeight - F.clientHeight)); const y0 = F.scrollTop, t0 = performance.now(), T = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 300; const pas = t => { const u = Math.min(1, Math.max(0, (t - t0) / T)); F.scrollTop = y0 + (y - y0) * (1 - (1 - u) ** 3); glisse = u < 1 ? requestAnimationFrame(pas) : 0; }; glisse = requestAnimationFrame(pas); }
-function poser() { if (doigt || glisse || large() || PLEIN.includes(ici.e)) return; const y = F.scrollTop, k = cran(); if (y > 3 && y < k - 3) glisser(sens < 0 ? 0 : k); }
+function poser() {
+  if (doigt || glisse || large() || PLEIN.includes(ici.e)) return; const y = F.scrollTop, k = cran();
+  if (!fiche1) { if (y > 3 && y < k - 3) glisser(sens < 0 ? 0 : k); return; }
+  const P = [0, fiche1, k]; if (y >= k - 3 || P.some(p => Math.abs(y - p) <= 3)) return situer();
+  const n = sens < 0 ? P.findLastIndex(p => p < y) : P.findIndex(p => p > y); n < 2 ? monter(n) : glisser(k);
+}
+/* Niveau où se trouve la feuille ; la 3D se recadre une fois le défilement fini */
+function situer() { if (!fiche1) return; const y = F.scrollTop, n = y < fiche1 / 2 ? 0 : y < (fiche1 + cran()) / 2 ? 1 : 2; if (n !== niveau) { niveau = n; if (!n) monde.decrocher(false); cadre(); } }
+/* Va d'un niveau à l'autre sans défiler : la feuille est posée à l'arrivée et le glissement est confié à la carte graphique, la 3D bouge en même temps */
+let pose = 0;
+function monter(n) {
+  const y = F.scrollTop, k = n ? fiche1 : 0; cancelAnimationFrame(glisse); glisse = 0; pose = performance.now(); F.scrollTop = k; yAv = k; F.classList.remove('colle'); niveau = n; if (!n) monde.decrocher(false); cadre(); monde.gel(false); aide('');
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('panneau').animate([{ transform: `translateY(${F.scrollTop - y}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.22,1,.3,1)' });
+}
 addEventListener('touchstart', () => { doigt = true; sens = 0; cancelAnimationFrame(glisse); glisse = 0; }, { passive: true, capture: true });
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.touches.length) { doigt = false; clearTimeout(tDef); tDef = setTimeout(repos, 130); } }, { passive: true, capture: true });
 const repos = () => { const v = $('vide').offsetHeight; monde.gel(v > 40 && F.scrollTop > v * .85); poser(); };
 /* La 3D se met en pause pendant le défilement et quand le panneau la recouvre */
 let tDef; F.addEventListener('scroll', () => {
-  const y = F.scrollTop; if (Math.abs(y - yAv) > .5) sens = Math.sign(y - yAv); yAv = y; F.classList.toggle('colle', y > ($('vide').offsetHeight + 10) && y >= cran() - 12); monde.gel(true); clearTimeout(tDef); tDef = setTimeout(repos, 130);
+  const y = F.scrollTop; if (Math.abs(y - yAv) > .5) sens = Math.sign(y - yAv); if (y === yAv && performance.now() - pose < 200) return; yAv = y; F.classList.toggle('colle', y > ($('vide').offsetHeight + 10) && y >= cran() - 12); monde.gel(true); clearTimeout(tDef); tDef = setTimeout(repos, 130);
 }, { passive: true });
 /* Les zones hors du panneau (en-tête, onglets, marges) entraînent aussi le défilement, avec le même élan */
 { let t = null, elan = 0;
@@ -254,9 +276,27 @@ function theme() {
 }
 sombre.addEventListener('change', theme); const oTheme = new MutationObserver(theme); oTheme.observe(E, { attributeFilter: ['data-theme'] });
 
+/* ---------- ouverture : le logo se dessine, ses traits deviennent la barre du portant, les maillots arrivent, puis les infos ---------- */
+const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+async function ouvrir() {
+  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Touche le maillot pour ouvrir sa fiche'); };
+  if (!O || location.hash === '#test' || matchMedia('(prefers-reduced-motion:reduce)').matches) return fini();
+  let passer; const touche = new Promise(ok => { passer = ok; }); O.addEventListener('pointerdown', passer, { once: true });
+  /* Tout se prépare derrière le logo : police, écussons, textures */
+  await Promise.race([Promise.all([document.fonts?.ready, monde.pret().catch(() => {}), attendre(1150)]), attendre(2600), touche]);
+  await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const m = O.querySelector('.marque'), a = m.getBoundingClientRect(), b = $('logo').firstElementChild.getBoundingClientRect(), dur = { duration: 620, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'forwards' };
+  monde.entree(); O.classList.add('part');
+  m.animate([{ transform: 'none' }, { transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width})` }], dur);
+  const f = O.querySelector('.fil'), y = monde.yBarre; f.animate([{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: .55 }, { transform: `translateY(${y - innerHeight / 2}px) scaleX(1)`, opacity: 1, offset: .9 }, { transform: `translateY(${y - innerHeight / 2}px) scaleX(1)`, opacity: 0 }], { ...dur, duration: 760 });
+  B.classList.add('arrive'); B.classList.remove('ferme');
+  await attendre(780); O.remove(); await attendre(700); fini();
+}
+
 /* ---------- direct ESPN : bloqué dans un artefact, actif une fois la page hébergée ---------- */
 async function actualiser() {
   try { await charger(sel, true); dernierMaj = new Date(); direct = true; } catch { return; }
+  await ouverte;
   await Promise.allSettled([completerFavs(), ...LIGUES.slice(0, 3).map(l => chargerClassement(l.k))]);
   if (ici.m) await completer(parId.get(ici.m)).catch(() => {});
   if (['vestiaire', 'matchs', 'match'].includes(ici.e)) dessiner();
@@ -265,5 +305,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) monde
 setInterval(() => { if (direct && !document.hidden && Object.values(cache.get(vrai()) || {}).flat().some(m => m?.etat === 'in' || m?.etat === 'pre' && new Date(m.date) < Date.now())) actualiser(); }, 3e4);
 
 try { creer($('scene')); monde.gestes($('vide')); } catch (x) { $('fond').insertAdjacentHTML('beforeend', '<p class="panne">La 3D n’est pas disponible sur cet appareil.</p>'); }
-theme(); aller({ e: 'vestiaire', l: 'favoris', i: 1 }); aide('Glisse le portant, touche un maillot'); document.fonts?.ready.then(mesurer); actualiser();
+theme(); aller({ e: 'vestiaire', l: 'favoris', i: 1 }); const ouverte = ouvrir().catch(() => { $('intro')?.remove(); B.classList.remove('ferme', 'arrive'); }); document.fonts?.ready.then(mesurer); actualiser();
 if (location.hash === '#test') window.novanta = { monde, aller, get ici() { return ici; } };
