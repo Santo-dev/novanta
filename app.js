@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js';
+import { creer, monde } from './monde.js?v=2';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -29,7 +29,7 @@ function mesurer() {
   const plein = PLEIN.includes(ici.e), dispo = plein ? 0 : F.clientHeight, liste = ['vestiaire', 'matchs', 'classement', 'match'].includes(ici.e) && !large();
   $('panneau').style.minHeight = liste ? dispo + 'px' : ''; const lst = C.querySelector('.lst'); if (lst) lst.style.minHeight = large() ? '' : dispo - 118 + 'px';
   const nat = $('panneau').offsetHeight, part = { vestiaire: 1, matchs: .68, classement: .62, match: .68 }[ici.e] || 1;
-  const seg = C.querySelector('.parc'), vu = plein ? nat : seg && !large() ? Math.min(dispo * .7, seg.getBoundingClientRect().bottom - $('panneau').getBoundingClientRect().top + 8) : large() ? Math.min(nat, dispo) : Math.min(nat, dispo * part), sb = innerHeight - F.getBoundingClientRect().bottom, bas = large() ? 0 : vu + sb;
+  const seg = C.querySelector('.parc'), vu = plein ? nat : seg && !large() ? Math.min(dispo * .7, seg.getBoundingClientRect().bottom - $('panneau').getBoundingClientRect().top + 8) : large() ? Math.min(nat, dispo) : Math.min(nat, dispo * part), sb = innerHeight + (window.manque?.() || 0) - F.getBoundingClientRect().bottom, bas = large() ? 0 : vu + sb;
   $('vide').style.height = Math.max(0, dispo - vu) + 'px'; B.classList.toggle('court', nat <= vu + 2);
   E.style.setProperty('--bas', bas + 'px'); monde.marges(64, bas + (plein ? 0 : 6), large() ? 446 : 0);
 }

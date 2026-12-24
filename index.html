@@ -14,10 +14,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gantari:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script>/* thème : choix enregistré, sinon celui de l'appareil */
 {const R=document.documentElement;let p='auto';try{p=JSON.parse(localStorage.getItem('novanta')||'{}').theme||'auto'}catch{}
-const h=R.dataset.theme;if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)').matches))R.dataset.mode='nuit'}</script>
+const h=R.dataset.theme;/* iPhone, app sur l'écran d'accueil : la page est plus courte que l'écran, de la hauteur de la barre d'état. --mq rattrape cet écart. */
+window.manque=()=>{const e=screen.height-Math.min(innerHeight,R.clientHeight||innerHeight);return navigator.standalone&&innerHeight>innerWidth&&e>0&&e<100?e:0};const mq=()=>R.style.setProperty('--mq',manque()+'px');mq();addEventListener('resize',mq);addEventListener('pageshow',mq);
+if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)').matches))R.dataset.mode='nuit'}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body data-ecran="vestiaire">
@@ -46,6 +48,6 @@ const h=R.dataset.theme;if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(pr
 <script src="kits.js"></script>
 <script src="stades.js"></script>
 <script src="donnees.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
