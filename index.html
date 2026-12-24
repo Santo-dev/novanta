@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Novanta 3D</title>
+<meta name="claude:search" content="Application de résultats de football en 3D : on fait défiler les maillots des clubs sur un portant de vestiaire, on se promène dans leur stade et on revoit les buts rejoués en 3D sous plusieurs caméras. Matchs par jour, fiches de match, compositions sur le terrain et classements de Serie A, Jupiler Pro League et Serie B. Mode jour et nuit, pensée pour le téléphone. Livescore immersif sans publicité.">
+<meta name="theme-color" content="#e8ecf2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gantari:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>/* thème : choix enregistré, sinon celui de l'appareil */
+{const R=document.documentElement;let p='auto';try{p=JSON.parse(localStorage.getItem('novanta')||'{}').theme||'auto'}catch{}
+const h=R.dataset.theme;if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)').matches))R.dataset.mode='nuit'}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body data-ecran="vestiaire">
+<div id="fond" aria-hidden="true"><b id="geant"></b></div>
+<canvas id="scene" aria-label="Vue 3D"></canvas>
+<div id="voile" aria-hidden="true"></div>
+<header>
+  <button class="rond" id="retour" aria-label="Retour" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <button id="logo" aria-label="Novanta, retour au vestiaire"><svg viewBox="8 3 140 68" aria-hidden="true"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M42 5H58C67 5 73 11 73 20V38C73 56 62 67 44 67H25V54.500H43C53 54.500 58 50 59 43C56 45 53 46 49 46H42C31 46 25 40 25 29V22C25 11 31 5 42 5ZM44 17C40.500 17 39 18.500 39 22V29C39 32.500 40.500 34 44 34H54C57.500 34 59 32.500 59 29V22C59 18.500 57.500 17 54 17Z"/><path fill-rule="evenodd" d="M97 5H112C123 5 129 11 129 22V50C129 61 123 67 112 67H97C86 67 80 61 80 50V22C80 11 86 5 97 5ZM99 17.500C95.500 17.500 94 19 94 22.500V49.500C94 53 95.500 54.500 99 54.500H110C113.500 54.500 115 53 115 49.500V22.500C115 19 113.500 17.500 110 17.500Z"/><path d="M9 27H20V32H9Z"/><path d="M3 38.500H20V43.500H3Z"/></g></svg></button>
+  <p id="titre"></p>
+  <button class="rond" id="son" aria-label="Activer l’ambiance du stade" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="ondes" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="muet" d="m16 10 4 4M20 10l-4 4"/></svg></button>
+  <button class="rond" id="mode" aria-label="Passer en mode nuit"><svg class="lune" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="soleil" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg></button>
+  <button class="rond" id="reg" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></button>
+</header>
+<p id="aide" role="status"></p>
+<main id="feuille"><div id="vide"></div><div id="panneau"><button id="poignee" aria-label="Monter ou descendre le panneau"></button><div id="contenu" tabindex="-1"></div></div></main>
+<nav id="onglets" aria-label="Sections"><i id="pil"></i>
+  <button data-aller="vestiaire"><svg viewBox="0 0 24 24"><path d="M8.500 4 3 7l2 4.500 2.500-1V20h9v-9.500l2.500 1L21 7l-5.500-3c-1.200 2.300-5.800 2.300-7 0Z"/></svg>Vestiaire</button>
+  <button data-aller="matchs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.600"/></svg>Matchs</button>
+  <button data-aller="classement"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20v-6h4.700M9.700 20V6h4.600v14M14.300 11H19v9"/></svg>Classement</button>
+</nav>
+<dialog id="reglages"></dialog>
+<script src="data.js"></script>
+<script src="matchs.js"></script>
+<script src="logos.js"></script>
+<script src="kits.js"></script>
+<script src="stades.js"></script>
+<script src="donnees.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

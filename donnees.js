@@ -1,0 +1,234 @@
+/* Données de Novanta : aperçu embarqué, puis ESPN en direct quand la page est hébergée. Reprend la logique de la première version. */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+const LIGUES = [
+  { k: 'ita.1', n: 'Serie A', src: ['ita.1'], img: 'l-ita1.png' },
+  { k: 'bel.1', n: 'Jupiler Pro League', src: ['bel.1'], img: 'l-bel1.png' },
+  { k: 'ita.2', n: 'Serie B', src: ['ita.2'], img: 'l-ita2.png' },
+  { k: 'coupes', n: 'Europe et coupes', src: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'ita.coppa_italia', 'ita.super_cup'] }
+];
+const COMPET = { 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coppa Italia', 'ita.super_cup': 'Supercoppa' };
+const NOMS = Object.assign({}, ...Object.values(TEAMS));
+/* ---------- dates locales ---------- */
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const jour = s => new Date(s + 'T12:00:00');
+const plus = (s, n) => { const d = jour(s); d.setDate(d.getDate() + n); return iso(d); };
+const fmt = (d, o) => new Intl.DateTimeFormat('fr-BE', o).format(d);
+const heure = m => fmt(new Date(m.date), { hour: '2-digit', minute: '2-digit' });
+const maj1 = s => s[0].toUpperCase() + s.slice(1);
+
+/* ---------- préférences ---------- */
+const prefs = { 'ita.1': 103, 'bel.1': 131235, 'ita.2': 2923, europe: false, theme: 'auto' };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('novanta') || '{}')); } catch {}
+const garder = () => { try { localStorage.setItem('novanta', JSON.stringify(prefs)); } catch {} };
+const favIds = () => [prefs['ita.1'], prefs['bel.1'], prefs['ita.2']];
+
+/* ---------- données ---------- */
+const cache = new Map();          // jour → { ligue ESPN → [matchs] }
+const jours = {};                 // ligue → Set de jours de match
+for (const [l, t] of Object.entries(CAL)) jours[l] = new Set(t.split(';').flatMap(b => { const mois = b.slice(0, 8); return b.slice(8).split(',').map(j => mois + j); }));
+const parId = new Map();
+let direct = false;
+
+function lireInstantane() {
+  let m;
+  for (const l of SNAP.trim().split('\n')) {
+    const c = l.split('|');
+    if (c[0] === 'E') {
+      const st = s => s ? s.split(',').map(Number) : null;
+      m = { id: c[1], lg: c[2], date: c[3], etat: c[4], stade: c[5], h: { id: +c[6], s: +c[7] }, a: { id: +c[8], s: +c[9] }, st: st(c[10]) && [st(c[10]), st(c[11])], ev: [], fige: true };
+      const j = iso(new Date(m.date));
+      if (!cache.has(j)) cache.set(j, {});
+      (cache.get(j)[m.lg] ??= []).push(m); parId.set(m.id, m);
+    } else m.ev.push({ t: c[0], mn: c[1], eq: +c[2], j: c[3], x: c[4] });
+  }
+}
+function depuisESPN(e, lg) {
+  const c = e.competitions[0], H = c.competitors.find(x => x.homeAway === 'home'), A = c.competitors.find(x => x.homeAway === 'away');
+  const cote = x => ({ id: +x.team.id, n: x.team.shortDisplayName || x.team.displayName, s: +(x.score?.displayValue ?? x.score ?? 0), tab: x.shootoutScore, g: x.winner });
+  const stat = x => { const g = n => +(x.statistics?.find(s => s.name === n)?.displayValue ?? NaN); return ['possessionPct', 'totalShots', 'shotsOnTarget', 'wonCorners', 'foulsCommitted'].map(g); };
+  const s1 = stat(H), s2 = stat(A), T = c.status?.type || e.status?.type || {};
+  const m = { id: e.id, lg, date: e.date, etat: T.state, brut: T.name, hor: c.status?.displayClock, stade: c.venue?.fullName, h: cote(H), a: cote(A), st: s1.some(isNaN) || s2.some(isNaN) ? null : [s1, s2], ev: [] };
+  for (const d of c.details || []) {
+    if (d.shootout) continue;
+    const t = d.ownGoal ? 'O' : d.penaltyKick && d.scoringPlay ? 'P' : d.scoringPlay ? 'G' : d.redCard ? 'R' : d.yellowCard ? 'Y' : null;
+    if (t) m.ev.push({ t, mn: d.clock?.displayValue || '', eq: +d.team?.id, j: d.athletesInvolved?.[0]?.shortName || '' });
+  }
+  const vieux = parId.get(m.id); if (vieux?.comp) m.comp = vieux.comp; if (vieux?.plus && vieux.etat === 'post') { m.ev = vieux.ev; m.plus = true; }
+  parId.set(m.id, m);
+  return m;
+}
+async function json(u) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw r.status; return await r.json(); } finally { clearTimeout(t); }
+}
+async function charger(j, force) {
+  if (cache.get(j)?.direct && !force) return;
+  const src = LIGUES.flatMap(l => l.src), res = await Promise.allSettled(src.map(l => json(API + l + '/scoreboard?limit=100&dates=' + j.replaceAll('-', ''))));
+  if (res.every(r => r.status === 'rejected')) throw new Error('hors ligne');
+  const o = { direct: true };
+  res.forEach((r, i) => {
+    if (r.status === 'rejected') { o[src[i]] = cache.get(j)?.[src[i]] || []; o.partiel = true; return; }
+    const cal = r.value.leagues?.[0]?.calendar;
+    if (cal?.length && typeof cal[0] === 'string') jours[src[i]] = new Set(cal.map(x => x.slice(0, 10)));
+    o[src[i]] = (r.value.events || []).filter(e => iso(new Date(e.date)) === j).map(e => depuisESPN(e, src[i]));
+  });
+  cache.set(j, o);
+}
+/* Remplacements, passeurs et penalties manqués : fiche détaillée du match */
+async function completer(m) {
+  if (direct && (m.court || m.fige)) m = depuisESPN(await json(API + m.lg + '/scoreboard/' + m.id), m.lg);
+  if (!direct || (m.plus && m.etat === 'post') || (m.etat === 'pre' && new Date(m.date) - Date.now() > 2 * 36e5)) return;
+  const fi = await json(API + m.lg + '/summary?event=' + m.id), k = fi.keyEvents || [];
+  composESPN(m, fi.rosters); if (m.etat === 'pre') return;
+  const court = p => { const a = p?.athlete; if (!a) return ''; if (a.shortName) return a.shortName; const w = (a.displayName || '').split(' '); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0]; };
+  const ev = m.ev.filter(e => !'SM'.includes(e.t)).map(e => ({ ...e }));
+  for (const e of k) {
+    const t = (e.type?.type || '').toLowerCase(), mn = e.clock?.displayValue || '', p = e.participants || [];
+    if (t.includes('substitution')) ev.push({ t: 'S', mn, eq: +e.team?.id, j: court(p[0]), x: court(p[1]) });
+    else if (t.includes('penalty') && !t.includes('saved') && !e.scoringPlay && !e.shootout) ev.push({ t: 'M', mn, eq: +e.team?.id, j: court(p[0]) });
+    else if (e.scoringPlay && p[1]) { const g = ev.find(x => x.t === 'G' && x.mn === mn && !x.x); if (g) g.x = court(p[1]); }
+  }
+  for (const e of k) if (e.scoringPlay && !e.shootout && e.fieldPositionX) {
+    const t = e.text || '', g = ev.find(x => 'GPO'.includes(x.t) && x.mn === e.clock?.displayValue);
+    if (g) g.tir = [e.fieldPositionX, e.fieldPositionY, e.fieldPosition2Y, (/header/.test(t) ? 'T' : /left footed/.test(t) ? 'G' : 'D') + (/top|high/.test(t) ? 'h' : /bottom/.test(t) ? 'b' : 'm') + (/following a corner/.test(t) ? 'k' : '')];
+  }
+  m.ev = ev.sort((a, b) => rang(a) - rang(b)); m.plus = true;
+}
+const rang = e => e.t === 'S' && e.mn === "45'" ? 45.6 : minute(e.mn);
+const minute = s => { const [a, b] = String(s).replaceAll("'", '').split('+'); return +a + (+b || 0) / 100; };
+const vrai = () => iso(new Date());
+let sel = vrai(), filtre = 'tout', dernierMaj = null;
+const nom = c => NOMS[c.id] || c.n || '?';
+const nuit = () => document.documentElement.dataset.mode === 'nuit';
+const fichier = id => (nuit() && LOGOS['n' + id]) || LOGOS[id] || `https://a.espncdn.com/i/teamlogos/soccer/500${nuit() ? '-dark' : ''}/${+id}.png`;
+const img = c => `<img class="lg" src="${fichier(c.id)}" data-id="${+c.id}" data-n="${esc(nom(c).slice(0, 2).toUpperCase())}" alt="">`;
+const changerLogos = () => document.querySelectorAll('img[data-id]').forEach(i => { i.src = fichier(i.dataset.id); });
+addEventListener('error', e => {
+  const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.id) return;
+  const base = `https://a.espncdn.com/i/teamlogos/soccer/500/${i.dataset.id}.png`;
+  if (i.src !== base) i.src = base;
+  else { const s = document.createElement('span'); s.className = 'lg ini'; s.textContent = i.dataset.n; i.replaceWith(s); }
+}, true);
+
+const buts = m => m.ev.filter(e => 'GPO'.includes(e.t));
+const statut = m => m.etat === 'pre' ? '' : m.etat === 'in' ? (m.brut === 'STATUS_HALFTIME' ? 'Mi-temps' : esc(m.hor || 'En cours')) : m.brut && /POSTPONED/.test(m.brut) ? 'Reporté' : m.brut && /CANCEL|ABANDON/.test(m.brut) ? 'Annulé' : m.brut && /PEN/.test(m.brut) ? (m.h.tab != null ? `t.a.b. ${m.h.tab}-${m.a.tab}` : 'Tirs au but') : m.brut && /AET|EXTRA/.test(m.brut) ? 'Après prol.' : 'Terminé';
+const score = m => m.etat === 'pre' ? (m.flou ? '?' : heure(m).replace(':', ' h ')) : `${m.h.s}<i>–</i>${m.a.s}`;
+/* ---------- mes équipes ---------- */
+const parcours = new Map();       // id d'équipe → [matchs passés et à venir]
+function lireParcours() {
+  for (const l of PARCOURS.trim().split('\n')) {
+    const c = l.split('|');
+    let m = parId.get(c[0]);
+    if (!m) { m = { id: c[0], lg: c[1], date: c[2], etat: c[3], stade: c[4], h: { id: +c[5], s: +c[6], n: c[10] }, a: { id: +c[7], s: +c[8], n: c[11] }, st: null, ev: [], fige: true, court: true, flou: c[9]?.[0] === 'H', brut: c[9]?.[0] === 'P' ? 'STATUS_FINAL_PEN' : '' };
+      if (c[9]?.[0] === 'P') { [m.h.tab, m.a.tab] = c[9].slice(1).split('-').map(Number); m.h.g = m.h.tab > m.a.tab; m.a.g = !m.h.g; }
+      parId.set(m.id, m); const j = iso(new Date(m.date)); if (!cache.has(j)) cache.set(j, {}); (cache.get(j)[m.lg] ??= []).push(m); (jours[m.lg] ??= new Set()).add(j); }
+    for (const e of [m.h.id, m.a.id]) (parcours.get(e) || parcours.set(e, []).get(e)).push(m);
+  }
+}
+/* ---------- classements ---------- */
+const tables = {};                // ligue → [{ rg, id, n, j, v, nu, d, bp, bc, pts, z }]
+function lireClassements() {
+  for (const [l, t] of Object.entries(CLASSEMENTS)) tables[l] = Object.assign(t.split('\n').map((x, i) => { const c = x.split('|'); const [id, j, v, nu, d, bp, bc, pts] = c.map(Number); return { rg: i + 1, id, j, v, nu, d, bp, bc, pts, z: c[8] }; }), { quand: 0 });
+}
+async function chargerClassement(l) {
+  if (!direct || Date.now() - (tables[l]?.quand || 0) < 3e5) return;
+  const g = (await json('https://site.api.espn.com/apis/v2/sports/soccer/' + l + '/standings')).children?.[0]?.standings?.entries || [];
+  if (!g.length) return;
+  tables[l] = Object.assign(g.map(e => { const s = n => +(e.stats?.find(x => x.name === n)?.value ?? 0); return { rg: s('rank'), id: +e.team.id, n: e.team.shortDisplayName || e.team.displayName, j: s('gamesPlayed'), v: s('wins'), nu: s('ties'), d: s('losses'), bp: s('pointsFor'), bc: s('pointsAgainst'), pts: s('points'), z: e.note?.description || '' }; }).sort((a, b) => a.rg - b.rg), { quand: Date.now() });
+}
+const ligueDe = id => LIGUES.slice(0, 3).find(l => TEAMS[l.k][id])?.k;
+const place = id => tables[ligueDe(id)]?.find(x => x.id === id);
+const rangDe = id => { const p = place(id); return p ? (p.rg === 1 ? '1er' : p.rg + 'e') : ''; };
+/* Zones : libellé français et couleur */
+const ZONES = [[/^championship playoffs/i, 'Play-offs champion', '#2f6bff'], [/^european playoffs/i, 'Play-offs Europe', '#7b74e8'], [/^relegation playoff/i, 'Play-out', '#d8783a'], [/^promotion playoff/i, 'Play-offs de promotion', '#7b74e8'], [/^promotion/i, 'Montée en Serie A', '#0c9b6c'], [/^relegat/i, 'Relégation', '#d2405a'], [/^champions league/i, 'Champions League', '#2f6bff'], [/^europa league/i, 'Europa League', '#0c9b6c'], [/^conference/i, 'Conference League', '#7b74e8'], [/round of 16/i, 'Huitièmes', '#2f6bff'], [/unseeded/i, 'Barrages, non tête de série', '#7b74e8'], [/seeded/i, 'Barrages, tête de série', '#0c9b6c'], [/eliminated/i, 'Éliminé', '#d2405a']];
+const zone = d => ZONES.find(z => z[0].test(d || ''));
+/* ---------- compositions ---------- */
+function lireCompos() {
+  let e;
+  for (const l of COMPOS.trim().split('\n')) {
+    const c = l.split('|');
+    if (c[0] === 'C') { const m = parId.get(c[1]); e = { f: c[3], j: [] }; (m.comp ??= {})[m.h.id === +c[2] ? 'h' : 'a'] = e; }
+    else e.j.push({ no: c[0], n: c[1], p: c[2], tit: c[2] !== 'SUB' });
+  }
+}
+function composESPN(m, rosters) {
+  const r = {};
+  for (const t of rosters || []) if (t.roster?.length) r[t.homeAway === 'home' ? 'h' : 'a'] = { f: t.formation || '', c: t.team?.color, c2: t.team?.alternateColor, j: t.roster.map(x => ({ no: x.jersey || '', n: x.athlete?.shortName || x.athlete?.displayName || '', p: x.position?.abbreviation || '', tit: !!x.starter })) };
+  if (r.h?.j.some(x => x.tit) && r.a?.j.some(x => x.tit)) m.comp = r;
+}
+const cle = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z .'-]/g, '');
+const memes = (a, b) => { if (!a || !b) return false; a = cle(a); b = cle(b); if (a === b) return true; const x = a.split(/[ .]+/), y = b.split(/[ .]+/); return x.at(-1) === y.at(-1) && (x.length < 2 || y.length < 2 || x[0][0] === y[0][0]); };
+const RANG = p => p === 'G' ? 0 : /^(CD|SW)/.test(p) ? 1 : /^(LB|RB|LWB|RWB)/.test(p) ? 1.2 : /^DM/.test(p) ? 2 : /^(CM|LM|RM)/.test(p) ? 3 : /^AM/.test(p) ? 4 : /^(CF|LF|RF|LW|RW|ST)/.test(p) ? 5 : 5.5;
+const COTE = p => /^L/.test(p) ? -2 : /^R/.test(p) ? 2 : /-L$/.test(p) ? -1 : /-R$/.test(p) ? 1 : 0;
+/* Range les onze titulaires en lignes, du gardien à l'attaque */
+function lignesDe(e) {
+  const o = e.j.filter(x => x.tit).sort((a, b) => RANG(a.p) - RANG(b.p)), n = (e.f.match(/\d+/g) || []).map(Number), L = [];
+  if (n.reduce((a, b) => a + b, 0) === o.length - 1 && o.length === 11) { let i = 1; L.push(o.slice(0, 1)); for (const k of n) { L.push(o.slice(i, i + k)); i += k; } }
+  else for (const x of o) { const r = Math.floor(RANG(x.p)); if (L.at(-1)?.r === r) L.at(-1).push(x); else { const t = [x]; t.r = r; L.push(t); } }
+  return L.map(l => [...l].sort((a, b) => COTE(a.p) - COTE(b.p)));
+}
+const rvb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+const loin = (a, b) => Math.hypot(...rvb(a).map((x, i) => x - rvb(b)[i])), clair = h => rvb(h)[0] * .3 + rvb(h)[1] * .59 + rvb(h)[2] * .11 > 150;
+function tenue(id, e) { if (MAILLOTS[id]) return MAILLOTS[id].split(','); const c = /^[0-9a-f]{6}$/i.test(e?.c || '') ? e.c : '5b6b95'; return [c, 'ffffff', 'u', clair(c) ? '16161a' : 'ffffff']; }
+function lireDetails() {
+  let m;
+  for (const l of DETAILS.trim().split('\n')) {
+    const c = l.split('|');
+    if (c[0] === 'D') { m = parId.get(c[1]); m.st = [c[2], c[3]].map(x => x.split(',').map(Number)); m.ev = []; }
+    else m.ev.push({ t: c[0], mn: c[1], eq: +c[2], j: c[3], x: c[4] });
+  }
+}
+/* Tous les matchs connus d'une équipe : son parcours, complété par les journées déjà chargées */
+function matchsEquipe(id) {
+  const r = new Map((parcours.get(id) || []).map(m => [m.id, parId.get(m.id) || m]));
+  for (const o of cache.values()) for (const [k, l] of Object.entries(o)) if (k.includes('.')) for (const m of l) if (m.h.id === id || m.a.id === id) r.set(m.id, m);
+  return [...r.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+const fini = m => m.etat === 'post' || (m.etat === 'pre' && !direct && Date.now() - new Date(m.date) > 3 * 36e5);
+const passes = id => matchsEquipe(id).filter(m => m.etat === 'post').reverse();
+const avenir = id => matchsEquipe(id).filter(m => !fini(m));
+const ecart = m => Math.round((jour(iso(new Date(m.date))) - jour(vrai())) / 864e5);
+const jmoins = m => m.etat === 'in' ? 'Direct' : ecart(m) === 0 ? 'Auj.' : 'J-' + ecart(m);
+const ilya = m => { const n = -ecart(m); return n <= 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 14 ? `il y a ${n} jours` : `il y a ${Math.round(n / 7)} semaines`; };
+const hh = m => m.flou ? 'heure à confirmer' : heure(m).replace(':', ' h ');
+const adv = (m, id) => m.h.id === id ? m.a : m.h;
+const dcourt = m => fmt(new Date(m.date), { day: 'numeric', month: 'short' });
+const dlong = m => maj1(fmt(new Date(m.date), { weekday: 'long', day: 'numeric', month: 'long' }));
+function resultat(m, id) {
+  const [p, c] = m.h.id === id ? [m.h, m.a] : [m.a, m.h];
+  return p.s > c.s || p.g ? 'V' : p.s < c.s || c.g ? 'D' : 'N';
+}
+/* Favoris rangés par date du prochain match, le plus proche d'abord */
+const ordre = () => LIGUES.slice(0, 3).map(l => [l, avenir(prefs[l.k])[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([l]) => l);
+const COURT = { 131235: 'RAAL', 119: 'Verona' };
+/* Couleur du club, sauf si elle est trop blanche ou trop noire pour teinter un fond */
+const teinte = id => { const [a, b] = tenue(id), ok = h => { const l = rvb(h)[0] * .3 + rvb(h)[1] * .59 + rvb(h)[2] * .11; const [r, v, bl] = rvb(h); return l > 40 && l < 238 && !(r > 170 && v > 140 && bl < 130); }; return ok(a) ? a : ok(b) ? b : '4f7fd6'; };
+function matchsDe(l) {
+  const o = cache.get(sel) || {}; let r = l.src.flatMap(s => o[s] || []);
+  if (l.k === 'coupes' && !prefs.europe) r = r.filter(m => m.lg === 'ita.super_cup' || favIds().some(i => i === m.h.id || i === m.a.id));
+  const f = favIds(), p = m => (f.includes(m.h.id) || f.includes(m.a.id) ? 0 : 1);
+  return r.sort((a, b) => p(a) - p(b) || a.date.localeCompare(b.date));
+}
+const aMatch = j => LIGUES.some(l => (filtre === 'tout' || filtre === l.k) && l.src.some(s => jours[s]?.has(j)));
+/* En direct : matchs passés et à venir de chaque favori */
+async function completerFavs() {
+  await Promise.allSettled(favIds().map(async id => {
+    const u = API + 'all/teams/' + id + '/schedule', r = await Promise.allSettled([json(u), json(u + '?fixture=true')]);
+    const ev = r.filter(x => x.status === 'fulfilled').flatMap(x => x.value.events || []);
+    if (!ev.length) return;
+    parcours.set(id, ev.filter(e => COMPET[e.league?.slug]).map(e => {
+      const v = parId.get(String(e.id)); if (v && !v.court && !v.fige) return v;
+      const m = depuisESPN(e, e.league.slug); m.court = true; m.flou = e.timeValid === false; return m;
+    }));
+    const d = passes(id)[0]; if (d?.court) await charger(iso(new Date(d.date))).catch(() => {});
+  }));
+}
+function lireTirs() {
+  for (const l of TIRS.trim().split('\n')) {
+    const [id, t] = l.split('|'), m = parId.get(id); if (!m) continue;
+    for (const x of t.split(';')) { const [mn, eq, a, b, c, g] = x.split(','), e = m.ev.find(e => 'GPO'.includes(e.t) && e.mn === mn && e.eq === +eq); if (e) e.tir = [+a, +b, +c, g]; }
+  }
+}
+lireInstantane(); lireParcours(); lireDetails(); lireCompos(); lireClassements(); lireTirs();
