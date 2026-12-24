@@ -21,6 +21,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27, sans sponsor ni marque.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
+- iPhone, écran d'accueil : barre d'état en `default`. Avec `black-translucent`, iOS laisse en bas une bande où rien ne se dessine. Le style est lu à l'ajout de l'icône.
 
 ## À faire
 1. Vérifier l'affichage d'un match pendant qu'il se joue (le direct ESPN répond sur https://santo-dev.github.io/novanta/).

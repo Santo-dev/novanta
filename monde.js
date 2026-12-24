@@ -526,7 +526,7 @@ function lumiere() { lumV.intensity = nuit ? 1.5 : 1.75; lumR.intensity = nuit ?
 export function creer(canvas) {
   R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); R.setPixelRatio(min(devicePixelRatio || 1, 2)); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1;
   const pm = new THREE.PMREMGenerator(R); env = pm.fromScene(new RoomEnvironment(), .04).texture; SV.environment = env; SS.environment = env; SS.environmentIntensity = .35; lumiere(); gestes(canvas); finAction();
-  const taille = () => { W = innerWidth; H = innerHeight + (window.manque?.() || 0); R.setSize(W, H, false); reveil(); }; taille(); addEventListener('resize', taille); addEventListener('pageshow', taille); requestAnimationFrame(t => { prec = t; image(t); });
+  const taille = () => { W = innerWidth; H = innerHeight; R.setSize(W, H, false); reveil(); }; taille(); addEventListener('resize', taille); requestAnimationFrame(t => { prec = t; image(t); });
 }
 export const monde = {
   marges(h, b, d = 0) { haut = h; bas = b; droite = d; }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); pris = false; }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, decrocher(v) { pris = v; }, get decroche() { return pris; }, tourner() { const o = portant[round(pos)]; if (o) { pris = true; o.vl += 8; } },

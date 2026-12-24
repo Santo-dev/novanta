@@ -1,19 +1,19 @@
 /* Novanta 3D : gris clair, bleu, verre dépoli, Gantari. La couleur du club affiché (--c) teinte l'ambiance.
    Aucune ombre, aucun jaune hors carton jaune et couleurs de clubs. */
 :root{color-scheme:light;--base:#e8ecf2;--encre:#0b1a4a;--doux:#4d5a83;--bleu:#2563ff;--carton:rgba(244,247,251,.965);--plein:#f3f6fa;--verre:rgba(247,249,252,.9);--creux:rgba(11,26,74,.055);--trait:rgba(255,255,255,.9);--fil:rgba(11,26,74,.1);--vert:#0a8560;--rouge:#cc3350;--c:#2563ff;--part:30%;
-  --f:"Gantari",ui-sans-serif,system-ui,sans-serif;--sh:env(safe-area-inset-top,0px);--mq:0px;--sb:calc(max(env(safe-area-inset-bottom,0px) - 16px,0px) - var(--mq))}
+  --f:"Gantari",ui-sans-serif,system-ui,sans-serif;--sh:env(safe-area-inset-top,0px);--sb:max(env(safe-area-inset-bottom,0px) - 16px,0px)}
 :root[data-mode=nuit]{color-scheme:dark;--base:#070b18;--encre:#eef2ff;--doux:#a5b0d3;--bleu:#7ba6ff;--carton:rgba(12,18,38,.965);--plein:#0c1226;--verre:rgba(13,20,42,.9);--creux:rgba(170,195,255,.085);--trait:rgba(150,185,255,.15);--fil:rgba(170,195,255,.13);--vert:#4fdcac;--rouge:#ff8aa0;--part:24%}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:calc(100% + var(--mq));overflow:hidden;overscroll-behavior:none}
-body{margin:0;background:var(--base);color:var(--encre);font:500 15px/1.4 var(--f);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;color:var(--encre);font:500 15px/1.4 var(--f);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
 h1,h2,h3,p,ul{margin:0;padding:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 :focus-visible{outline:2px solid var(--bleu);outline-offset:2px}#contenu:focus{outline:0}
-#fond{position:fixed;inset:0 0 calc(-1*var(--mq));overflow:hidden;background:radial-gradient(120% 62% at 50% 24%,color-mix(in srgb,var(--c) var(--part),var(--base)),color-mix(in srgb,var(--c) 7%,var(--base)) 78%);transition:--c .6s}
+#fond{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 62% at 50% 24%,color-mix(in srgb,var(--c) var(--part),var(--base)),color-mix(in srgb,var(--c) 7%,var(--base)) 78%);transition:--c .6s}
 #geant{position:absolute;left:50%;top:calc(var(--sh) + 74px);transform:translateX(-50%);font:italic 900 var(--g,40vw)/.8 var(--f);letter-spacing:-.06em;white-space:nowrap;color:color-mix(in srgb,var(--c) 46%,var(--base));opacity:.55;transition:opacity .25s}
 [data-mode=nuit] #geant{opacity:.42}
-#scene{position:fixed;inset:0;width:100%;height:calc(100% + var(--mq));touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
-#voile{position:fixed;inset:0 0 calc(-1*var(--mq));background:var(--base);opacity:0;pointer-events:none;transition:opacity .28s}#voile.on{opacity:1}
+#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
+#voile{position:fixed;inset:0;background:var(--base);opacity:0;pointer-events:none;transition:opacity .28s}#voile.on{opacity:1}
 header{position:fixed;z-index:5;left:0;right:0;top:0;padding:calc(var(--sh) + 10px) 14px 0;display:flex;align-items:center;gap:8px;pointer-events:none}header>*{pointer-events:auto}
 #logo{height:44px;display:grid;place-items:center}#logo svg{width:74px;height:36px;fill:var(--encre);stroke:none}
 #titre{flex:1;font-weight:700;font-size:15.5px;line-height:1.15;padding-left:4px;pointer-events:none;text-overflow:ellipsis;overflow:hidden}
@@ -115,3 +115,7 @@ dialog{border:0;padding:16px 14px 22px;margin:auto auto calc(var(--sb) + 8px);wi
 .tl .G{min-height:48px}.tl .G.h{background:color-mix(in srgb,var(--c1) 24%,var(--creux))}.tl .G.a{background:color-mix(in srgb,var(--c2) 24%,var(--creux))}.tl .G>span{gap:0}.tl .G b{font-weight:800}.tl .rv{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(130deg,#4a88ff,#1f55f0)}.tl .rv svg{width:11px;height:11px;fill:#fff;stroke:#fff}
 .tl .mt2{display:block;min-height:0;text-align:center;padding:3px 0}.mt2 span{display:inline-block;padding:4px 13px;border-radius:99px;background:var(--plein);outline:2px solid var(--fil);outline-offset:-2px;font-weight:700;font-size:13px;color:var(--doux)}
 .tl[data-f=buts] li:not(.buts,.mt2),.tl[data-f=cartons] li:not(.cartons,.mt2),.tl[data-f=subs] li:not(.subs,.mt2){display:none}
+/* App sur l'écran d'accueil de l'iPhone. Avec une barre d'état transparente, iOS ouvre une page trop courte et ne dessine rien dessous :
+   100vh la fait grandir ; sinon (.bande) la bande prend la couleur du décor et le menu descend au ras de la page. */
+@media (display-mode:standalone){html,body{height:100vh;overflow:visible}}
+html.bande{--sb:0px}html{background:color-mix(in srgb,var(--c,var(--base)) 7%,var(--base))}
