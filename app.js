@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=4';
+import { creer, monde } from './monde.js?v=5';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -38,7 +38,7 @@ function mesurer() {
 }
 /* Marges de la 3D : maillots en grand à l'accueil, plus petits quand la fiche est montée */
 let niveau = 0, fiche1 = 0, basVu = 0;
-function cadre(b = basVu) { basVu = b; const accueil = fiche1 && !niveau; monde.marges(accueil ? F.offsetTop + 2 : 64, b + (niveau ? fiche1 : 0), large() ? 446 : 0, !!accueil); }
+function cadre(b = basVu) { basVu = b; const accueil = fiche1 && !niveau; monde.marges(large() || PLEIN.includes(ici.e) ? 64 : F.offsetTop + 2, b + (niveau ? fiche1 : 0), large() ? 446 : 0, !!accueil); }
 function voile(f) { const v = $('voile'); v.classList.add('on'); setTimeout(() => { f(); setTimeout(() => v.classList.remove('on'), 90); }, 290); }
 function aller(s, retour) {
   const avantPlein = PLEIN.includes(ici.e), apres = PLEIN.includes(s.e);
@@ -61,10 +61,11 @@ const butsClub = id => passes(id).flatMap(m => buts(m).filter(e => e.eq === id).
 function panneauClub(id) {
   const p = place(id), n = avenir(id)[0], d = passes(id)[0], nb = butsClub(id).length, l = ligueDe(id);
   const chips = `<div class="chips" role="group" aria-label="Maillots affichés">${[['favoris', 'Mes équipes'], ...Object.entries(PRO)].map(([k, t]) => `<button data-rail="${k}" aria-pressed="${ici.l === k}">${t}</button>`).join('')}</div>`;
-  const ligne = (m, t) => { const o = adv(m, id), fini = m.etat === 'post', r = fini && resultat(m, id); return `<button class="carte" data-m="${esc(m.id)}">${img(o)}<span><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(o))}</b><small>${t}, ${dcourt(m)}${fini ? '' : m.flou ? ', à confirmer' : ', ' + hh(m)}</small></span><strong class="${fini ? r : 'j'}">${fini ? `${m.h.s}-${m.a.s}` : jmoins(m)}</strong></button>`; };
-  const dernier = d && ligne(d, { V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]), prochain = n && ligne(n, n.etat === 'in' ? 'En ce moment' : 'Prochain match');
-  return `<div class="essentiel"><div class="club"><div><h1>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>${dernier || prochain || ''}</div>${dernier && prochain || ''}` +
-    `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + chips + parcoursClub(id);
+  /* .essentiel : ce qu'on voit en ouvrant l'app ; la suite apparaît quand la feuille monte */
+  const carte = (m, t, s, e) => `<button class="tuile" data-m="${esc(m.id)}"><small>${t}</small>${img(adv(m, id))}<strong class="${s[0]}">${s[1]}</strong><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(m, id)))}</b><em>${e}</em></button>`;
+  return `<div class="essentiel">${chips}<div class="club"><div><h1>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
+    `<div class="duo">${n ? carte(n, n.etat === 'in' ? 'En ce moment' : 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}`) : ''}</div></div>` +
+    `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + parcoursClub(id);
 }
 /* Parcours du club : matchs joués, puis à venir, sous l'aperçu */
 function parcoursClub(id) {
@@ -195,7 +196,7 @@ async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await compl
 async function choisirJour(j) { sel = j; const y = F.scrollTop; dessiner(true); F.scrollTop = Math.min(y, $('vide').offsetHeight); if (direct) try { await charger(j); if (sel === j && ici.e === 'matchs') dessiner(true); } catch {} }
 document.addEventListener('click', e => {
   /* À l'accueil, toucher la zone du club ouvre d'abord sa fiche */
-  if (fiche1 && !niveau && F.scrollTop < 20 && e.target.closest('#panneau')) return monter(1);
+  if (fiche1 && !niveau && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('[data-rail]')) return monter(1);
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.aller && d.aller === ici.e && F.scrollTop > 20) fiche1 ? monter(0) : glisser(0);
   else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : { e: 'classement', l: 'ita.1' });
@@ -290,8 +291,18 @@ async function ouvrir() {
   m.animate([{ transform: 'none' }, { transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width})` }], dur);
   const f = O.querySelector('.fil'), y = monde.yBarre; f.animate([{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: .55 }, { transform: `translateY(${y - innerHeight / 2}px) scaleX(1)`, opacity: 1, offset: .9 }, { transform: `translateY(${y - innerHeight / 2}px) scaleX(1)`, opacity: 0 }], { ...dur, duration: 760 });
   B.classList.add('arrive'); B.classList.remove('ferme');
-  await attendre(780); O.remove(); await attendre(700); fini();
+  await attendre(780); O.remove(); await attendre(1650); fini();
 }
+
+/* ---------- mise à jour : l'iPhone garde l'ancienne page en mémoire ; si une version plus récente est en ligne, on la charge une fois ---------- */
+const VERSION = new URL(import.meta.url).searchParams.get('v');
+async function verifier() {
+  try {
+    const v = (await (await fetch(location.pathname, { cache: 'reload' })).text()).match(/app\.js\?v=(\d+)/)?.[1];
+    if (+v > +VERSION && sessionStorage.getItem('maj') !== v) { sessionStorage.setItem('maj', v); location.reload(); }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verifier(); });
 
 /* ---------- direct ESPN : bloqué dans un artefact, actif une fois la page hébergée ---------- */
 async function actualiser() {
@@ -305,5 +316,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) monde
 setInterval(() => { if (direct && !document.hidden && Object.values(cache.get(vrai()) || {}).flat().some(m => m?.etat === 'in' || m?.etat === 'pre' && new Date(m.date) < Date.now())) actualiser(); }, 3e4);
 
 try { creer($('scene')); monde.gestes($('vide')); } catch (x) { $('fond').insertAdjacentHTML('beforeend', '<p class="panne">La 3D n’est pas disponible sur cet appareil.</p>'); }
-theme(); aller({ e: 'vestiaire', l: 'favoris', i: 1 }); const ouverte = ouvrir().catch(() => { $('intro')?.remove(); B.classList.remove('ferme', 'arrive'); }); document.fonts?.ready.then(mesurer); actualiser();
+theme(); aller({ e: 'vestiaire', l: 'favoris', i: 1 }); const ouverte = ouvrir().catch(() => { $('intro')?.remove(); B.classList.remove('ferme', 'arrive'); }); document.fonts?.ready.then(mesurer); actualiser(); verifier();
 if (location.hash === '#test') window.novanta = { monde, aller, get ici() { return ici; } };

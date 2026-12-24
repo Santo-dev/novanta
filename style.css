@@ -118,9 +118,10 @@ dialog{border:0;padding:16px 14px 22px;margin:auto auto calc(var(--sb) + 8px);wi
    100vh la fait grandir ; sinon (.bande) la bande prend la couleur du décor et le menu descend au ras de la page. */
 @media (display-mode:standalone){html,body{height:100vh;overflow:visible}}
 html.bande{--sb:0px}html{background:color-mix(in srgb,var(--c,var(--base)) 7%,var(--base))}
-/* Accueil du vestiaire : le club, sa forme et son dernier résultat ; le reste attend plus bas */
-.essentiel{display:flex;flex-direction:column;gap:12px;margin-bottom:8px}.carte .V{color:var(--vert)}.carte .D{color:var(--rouge)}.carte span{overflow:hidden}.carte b,.carte small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (prefers-reduced-motion:no-preference){.change .essentiel{animation:change .34s cubic-bezier(.2,.8,.2,1)}@keyframes change{from{opacity:0;transform:translateX(14px)}}}
+/* Accueil du vestiaire : le club, sa forme, son prochain et son dernier match ; le reste attend plus bas */
+.tuile{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 12px 10px;border-radius:20px;background:var(--creux);line-height:1.2;column-gap:6px}.tuile .lg{width:28px;height:28px;grid-area:1/2/3/3}.tuile small{font-size:13px;color:var(--doux)}.tuile strong{font-weight:900;font-style:italic;font-size:25px;line-height:1.05;letter-spacing:-.05em}.tuile .j{color:var(--bleu)}.tuile b,.tuile em{grid-column:1/-1;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tuile b{font-weight:700;font-size:14.5px;margin-top:3px}.tuile em{font-size:13px;color:var(--doux)}
+.essentiel{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}.duo>:only-child{grid-column:1/-1}
+@media (prefers-reduced-motion:no-preference){.change .essentiel>:not(.chips){animation:change .34s cubic-bezier(.2,.8,.2,1)}@keyframes change{from{opacity:0;transform:translateX(14px)}}}
 /* Ouverture. Seuls transform et opacity bougent : l'animation reste fluide pendant que la 3D se prépare */
 #intro{position:fixed;z-index:20;inset:0;min-height:100vh}#intro .nappe{position:absolute;inset:0;background:var(--base);animation:secours .4s 9s forwards}
 .marque{position:absolute;left:50%;top:50%;width:216px;height:105px;margin:-53px 0 0 -108px;transform-origin:0 0}.marque svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--encre);stroke:none}
@@ -134,7 +135,7 @@ html.bande{--sb:0px}html{background:color-mix(in srgb,var(--c,var(--base)) 7%,va
 #intro.part{pointer-events:none}#intro.part .nappe{opacity:0;animation:none;transition:opacity .42s .2s}
 .ferme header,.ferme #feuille,.ferme #onglets,.ferme #geant{opacity:0}
 @keyframes monte{from{opacity:0;transform:translateY(70px)}}@keyframes surgit{from{opacity:0;transform:scale(.6)}}@keyframes voir{0%,99%{opacity:0}}
-.arrive #logo{animation:voir .76s both}.arrive header .rond{animation:surgit .45s .5s cubic-bezier(.2,1.3,.4,1) both}
-.arrive #feuille{animation:monte .7s .5s cubic-bezier(.16,1,.3,1) both}.arrive #onglets{animation:monte .7s .62s cubic-bezier(.16,1,.3,1) both}
-.arrive .club{animation:monte .6s .66s cubic-bezier(.16,1,.3,1) both}.arrive .essentiel .carte{animation:monte .6s .76s cubic-bezier(.16,1,.3,1) both}.arrive .forme .r{animation:surgit .4s cubic-bezier(.2,1.4,.4,1) both}
-.arrive .r:nth-child(1){animation-delay:.84s}.arrive .r:nth-child(2){animation-delay:.89s}.arrive .r:nth-child(3){animation-delay:.94s}.arrive .r:nth-child(4){animation-delay:.99s}.arrive .r:nth-child(5){animation-delay:1.04s}
+.arrive #logo{animation:voir .76s both}.arrive header .rond{animation:surgit .45s 1.35s cubic-bezier(.2,1.3,.4,1) both}
+.arrive #feuille{animation:monte .7s 1.35s cubic-bezier(.16,1,.3,1) both}.arrive #onglets{animation:monte .7s 1.47s cubic-bezier(.16,1,.3,1) both}
+.arrive .club{animation:monte .6s 1.51s cubic-bezier(.16,1,.3,1) both}.arrive .essentiel .duo{animation:monte .6s 1.61s cubic-bezier(.16,1,.3,1) both}.arrive .forme .r{animation:surgit .4s cubic-bezier(.2,1.4,.4,1) both}
+.arrive .r:nth-child(1){animation-delay:1.69s}.arrive .r:nth-child(2){animation-delay:1.74s}.arrive .r:nth-child(3){animation-delay:1.79s}.arrive .r:nth-child(4){animation-delay:1.84s}.arrive .r:nth-child(5){animation-delay:1.89s}
