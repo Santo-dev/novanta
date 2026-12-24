@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=6';
+import { creer, monde } from './monde.js?v=7';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -195,8 +195,8 @@ function reglages() {
 async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await completer(parId.get(id)); if (ici.e === 'match' && ici.m === id) dessiner(); } catch {} }
 async function choisirJour(j) { sel = j; const y = F.scrollTop; dessiner(true); F.scrollTop = Math.min(y, $('vide').offsetHeight); if (direct) try { await charger(j); if (sel === j && ici.e === 'matchs') dessiner(true); } catch {} }
 document.addEventListener('click', e => {
-  /* À l'accueil, toucher la zone du club ouvre d'abord sa fiche */
-  if (ouvert1 && !ouvert && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('[data-rail]')) return monter(true);
+  /* À l'accueil, toucher la zone du club, hors des boutons, monte la feuille */
+  if (ouvert1 && !ouvert && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('#contenu button')) return monter(true);
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.aller && d.aller === ici.e && F.scrollTop > 20) ouvert1 ? monter(false) : glisser(0);
   else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : { e: 'classement', l: 'ita.1' });
