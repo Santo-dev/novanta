@@ -144,12 +144,11 @@ function peindre(c, g, k, bmp) {
   if (k.dosNom) ecrire(k.dosNom.toUpperCase(), 128, `800 40px ${POLICE}`, 10);
   if (k.dosNum) ecrire(k.dosNum, 318, `900 190px ${POLICE}`, 18);
 }
-const TEXT = new Map(), prets = [];
+const TEXT = new Map(), prets = [], envois = [];   // envois : textures à confier à la carte graphique, une par image, pour ne pas saccader quand le maillot entre à l'écran
 function texture(k) {
   const cle = k.id + '|' + k.dosNum + k.tenue[0]; if (TEXT.has(cle)) return TEXT.get(cle);
   const [c, g] = toile(1024, 512), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  peindre(c, g, k); prets.push(logo(k.logo).then(b => { peindre(c, g, k, b); t.needsUpdate = true; reveil(); }));
-  document.fonts?.load(`900 40px ${POLICE}`).then(() => logo(k.logo)).then(b => { peindre(c, g, k, b); t.needsUpdate = true; reveil(); });
+  peindre(c, g, k); prets.push(Promise.all([logo(k.logo), document.fonts?.load(`900 40px ${POLICE}`).catch(() => {})]).then(([b]) => { peindre(c, g, k, b); t.needsUpdate = true; envois.push(t); reveil(); }));
   TEXT.set(cle, t); return t;
 }
 const metal = new THREE.MeshStandardMaterial({ color: 0xc3cbd8, metalness: 1, roughness: .24 }), cintreM = new THREE.MeshStandardMaterial({ color: 0x20283c, roughness: .4, metalness: .2 });
@@ -171,16 +170,16 @@ class Maillot {
   avancer(c, dt) {
     if (this.retard > 0) { this.retard -= dt; this.x = this.px = c.x + 3.2; this.z = c.z; this.y = c.y; this.e = c.e; this.ry = c.ry + 1.5; this.vy = this.va = this.vp = 0; this.neuf = false; this.elan = 0; this.g.position.x = this.x; return; }
     if (this.neuf) { this.x = this.px = c.x + 1.6; this.z = c.z; this.y = c.y; this.e = c.e; this.ry = c.ry + .8; this.neuf = false; }
-    this.elan = min(1, (this.elan ?? 1) + dt * .9); const k = 1 - Math.exp(-dt * mel(3.4, 8, this.elan)), av = this.x; this.x += (c.x - this.x) * k; this.z += (c.z - this.z) * k; this.y += (c.y - this.y) * k; this.e += (c.e - this.e) * k;
+    this.elan = min(1, (this.elan ?? 1) + dt * .9); const k = 1 - Math.exp(-dt * mel(3.4, 18, this.elan)), av = this.x; this.x += (c.x - this.x) * k; this.z += (c.z - this.z) * k; this.y += (c.y - this.y) * k; this.e += (c.e - this.e) * k;
     const v = (this.x - av) / max(dt, .001), acc = (v - this.vp) / max(dt, .001); this.vp = v;
     this.va += (-46 * this.a - 3.4 * this.va - borne(acc, -60, 60) * .32) * dt; this.a = borne(this.a + this.va * dt, -.6, .6);
-    this.vy += (70 * (c.ry - this.ry) - 9.5 * this.vy) * dt; this.ry += this.vy * dt;
+    this.vy += (95 * (c.ry - this.ry) - 14 * this.vy) * dt; this.ry += this.vy * dt;
     if (!c.tenu) { this.libre += this.vl * dt; this.vl *= Math.exp(-dt * 1.7); if (!c.libre) { this.libre += (round(this.libre / (2 * PI)) * 2 * PI - this.libre) * k; } }
     this.g.position.set(this.x, this.y, this.z); this.g.scale.setScalar(this.e); this.g.rotation.set(0, 0, this.a); this.corps.rotation.y = this.ry + this.libre;
     this.u.uB.value = borne(-this.va * .035 + this.a * .12, -.16, .16); this.u.uT.value += dt; this.u.uA.value += (min(1, abs(this.va) + abs(this.vl) * .2) - this.u.uA.value) * k;
   }
 }
-const stock = new Map(); let portant = [], pos = 0, vPos = 0, cible = 0, mode = 'rail', pris = false, prise = null, tenu = false;
+const stock = new Map(); let portant = [], pos = 0, vPos = 0, cible = 0, mode = 'rail', prise = null, tenu = false;
 const rails = new THREE.Group(); SV.add(rails);
 for (const y of [0, -.05]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(y ? .008 : .0135, y ? .008 : .0135, 60, 14), metal); r.rotation.z = PI / 2; r.position.set(0, y - .0, y ? -.03 : 0); rails.add(r); }
 const etiq = (() => {
@@ -193,11 +192,11 @@ const etiq = (() => {
 function montrerMaillots(liste, m = 'rail', i = 0) {
   mode = m; portant = liste.map(k => { const c = k.id + '|' + k.dosNum + k.tenue[0]; let o = stock.get(c); if (!o) stock.set(c, o = new Maillot(k)); o.k = k; return o; });
   for (const o of stock.values()) { const la = portant.includes(o); if (la && !o.g.parent) { o.neuf = true; SV.add(o.g); } if (!la && o.g.parent) SV.remove(o.g); }
-  pris = false; pos = cible = i; vPos = 0; reveil();
+  for (const o of portant) o.dos = false; pos = cible = i; vPos = 0; reveil();
 }
 function placer(dt) {
   const n = portant.length; if (!n) return;
-  if (!prise) { vPos += (90 * (cible - pos) - 17 * vPos) * dt; pos += vPos * dt; }
+  if (!prise) { vPos += (120 * (cible - pos) - 20 * vPos) * dt; pos += vPos * dt; }
   const foyer = round(borne(pos, 0, n - 1));
   portant.forEach((o, i) => {
     const d = i - pos; let c;
@@ -205,13 +204,12 @@ function placer(dt) {
     else {
       const p = doux(abs(d)), F = i === foyer;
       c = { x: d * .4 + sign(d) * p * .46, y: 0, z: -p * .12, e: mel(1, .86, p), ry: 1.22 * p, libre: false, tenu: false };
-      if (pris && F) c = { x: 0, y: .02, z: .62, e: .93, ry: -.2, libre: true, tenu };
-      else if (pris) { c.z -= .7; c.x *= 1.05; }
+      if (!F) o.dos = false; else if (o.dos) c.ry += PI;   // retourné : on lit le nom et la place au dos
     }
     o.g.visible = abs(c.x) < 1.2 * cadreAspect() + 1.1; o.avancer(c, dt);
   });
   const f = portant[foyer], T = mode === 'rail' && f?.k.etiq; etiq.visible = !!T;
-  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .37 * f.e, -.2, f.z + .27); etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
+  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .37 * f.e, -.2, f.z + .27); { const s = doux(cos(f.ry) * 2); etiq.visible = s > .01; etiq.scale.setScalar(max(.01, s)); } etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
   return foyer;
 }
 const lumV = new THREE.DirectionalLight(0xffffff, 2.1); lumV.position.set(-1.6, 1.6, 3); const lumR = new THREE.DirectionalLight(0x7aa8ff, 1.4); lumR.position.set(2.6, .4, -1.6); SV.add(lumV, lumR, new THREE.HemisphereLight(0xffffff, 0x8896b8, .4));
@@ -552,30 +550,31 @@ function image(t) {
 function pas(dt) {
   tps += dt; repos = prise || abs(vPos) > .02 || portant.some(o => o.retard > 0) ? 0 : repos + dt;
   { const k = scene === 'vestiaire' ? 1 - Math.exp(-dt * 7) : 1; haut = mel(haut, hautC, k); bas = mel(bas, basC, k); } cadrer();
-  if (scene === 'vestiaire') { const n = dt > .025 ? 2 : 1; let f; for (let i = 0; i < n; i++) f = placer(dt / n); if (f !== undefined && f !== dernierFoyer) { dernierFoyer = f; surFoyer?.(portant[f].k, f); } camVestiaire(dt); R.render(SV, cam); }
+  if (scene === 'vestiaire') { const n = dt > .025 ? 2 : 1; let f; for (let i = 0; i < n; i++) f = placer(dt / n); if (envois.length) R.initTexture(envois.shift()); if (f !== undefined && f !== dernierFoyer && (prise || f === round(cible))) { dernierFoyer = f; surFoyer?.(portant[f].k, f); } camVestiaire(dt); R.render(SV, cam); }
   else { vent.value += dt; if (action) jouerAction(dt); camStade(dt, tps); R.render(SS, cam); }
 }
 function gestes(el) {
-  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let x0, y0, t0, bouge, tLong;
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let x0, y0, t0, bouge, dep;
   const viser = e => { v2.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(v2, cam); };
-  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); bouge = 0; reveil(); gele = false; prise = { pos, x: x0, o: null }; if (scene === 'vestiaire') { viser(e); prise.o = ray.intersectObjects(portant.map(o => o.m))[0]?.object.userData.maillot || null; tenu = pris || mode === 'duel';
-      /* Appui long sur le maillot du milieu : on le décroche et il suit le doigt */
-      clearTimeout(tLong); if (mode === 'rail' && !pris && prise.o && prise.o === portant[round(pos)]) tLong = setTimeout(() => { if (prise && bouge < 8) { pris = tenu = true; cible = round(pos); surTouche?.('decroche', prise.o.k); } }, 380); } el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); bouge = 0; reveil(); gele = false; dep = round(pos); vPos = 0; prise = { pos, x: x0, o: null, v: 0, t: e.timeStamp }; if (scene === 'vestiaire') { viser(e); prise.o = ray.intersectObjects(portant.map(o => o.m))[0]?.object.userData.maillot || null; tenu = mode === 'duel'; } el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => {
     if (!prise) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = e.clientX; y0 = e.clientY; bouge += hypot(dx, dy);
-    if (scene === 'vestiaire') { if (tenu) { const o = pris ? portant[round(pos)] : prise.o; if (o) { o.libre += dx * .011; o.vl = dx * .011 * 45; o.va += dx * .012; } } else if (mode === 'rail') { const d = -dx / (min(W - gauche - droite, 620) * .3); pos = borne(pos + d, -.35, portant.length - .65); prise.v = mel(prise.v || 0, d, .5); } }
+    if (scene === 'vestiaire') { if (tenu) { const o = prise.o; if (o) { o.libre += dx * .011; o.vl = dx * .011 * 45; o.va += dx * .012; } } else if (mode === 'rail') { /* Le maillot reste sous le doigt ; v : vitesse en maillots par seconde */ const d = -dx / (min(W - gauche - droite, 620) * (grand ? .46 : .34)), s = max(.004, (e.timeStamp - prise.t) / 1000); prise.t = e.timeStamp; pos = borne(pos + d, -.35, portant.length - .65); prise.v = mel(prise.v, d / s, .45); } }
     else if (!action) { if (oeil.orbite) { oeil.ang -= dx * .006; oeil.ha = borne(oeil.ha + dy * .004, .12, 1.45); } else { oeil.yaw += dx * .0042; oeil.pit = borne(oeil.pit + dy * .0036, -1.2, 1.2); } }
   });
   const fin = e => {
-    clearTimeout(tLong); if (!prise) return; const p = prise; prise = null; tenu = false; const clic = bouge < 8 && performance.now() - t0 < 370;
+    if (!prise) return; const p = prise; prise = null; tenu = false; const clic = bouge < 8 && performance.now() - t0 < 500;
     if (scene === 'vestiaire') {
-      if (mode === 'rail') cible = borne(round(pos + borne((p.v || 0) * 9, -2.5, 2.5)), 0, portant.length - 1);
-      if (clic && mode === 'rail') { const i = portant.indexOf(p.o); if (pris) { if (i !== round(pos)) pris = false; else { p.o.vl += 9; } } else if (i >= 0) { if (i === round(pos)) { if (surTouche?.('focus', p.o.k)) return; pris = true; surTouche?.('decroche', p.o.k); } else cible = i; } }
+      if (mode === 'rail') {   // un petit geste suffit pour passer au suivant, un geste vif en passe plusieurs, et l'élan continue
+        const v = e.timeStamp - p.t > 90 ? 0 : p.v, d = pos - dep; cible = round(pos + borne(v * .16, -3, 3));
+        if (cible === dep && !clic && (abs(v) > .7 && v * d > 0 || abs(d) > .2)) cible = dep + sign(d); cible = borne(cible, 0, portant.length - 1); vPos = borne(v, -9, 9);
+      }
+      if (clic && mode === 'rail') { const i = portant.indexOf(p.o); if (i >= 0) { if (i === dep) { p.o.dos = !p.o.dos; if (p.o.dos) surTouche?.('dos', p.o.k); } else cible = i; } }
       else if (clic && p.o) surTouche?.('maillot', p.o.k);
     } else if (clic && !action && stade && oeil.spot !== 'compo') { viser(e); const h = ray.intersectObjects([...stade.children, ...(toitU < .5 ? toitG.children : [])].filter(o => o.isMesh), false)[0]; if (h && h.distance < 620) { const q = h.point.clone(); if (abs(q.x) < 330 && abs(q.z) < 300) { const d = new V3(-q.x, 0, -q.z); const vise = q.y < .6 ? new V3(q.x < 0 ? 52 : -52, 5, 0) : new V3(0, 0, 0); q.y = max(q.y, 0) + 1.8; if (q.y > 2.6) q.add(d.normalize().multiplyScalar(1.2)); if (q.distanceTo(vise) < 8) vise.set(0, 5, 0); oeil.spot = 'libre'; oeil.fov = 64; oeil.vit = 2; regard(q, vise); surTouche?.('balade'); } } }
   };
-  el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', () => { clearTimeout(tLong); prise = null; tenu = false; cible = borne(round(pos), 0, max(0, portant.length - 1)); });
-  el.addEventListener('wheel', e => { const p = el.parentElement; if (el !== R.domElement && abs(e.deltaY) > abs(e.deltaX) && p.scrollHeight > p.clientHeight + 2) return; if (scene === 'vestiaire' && mode === 'rail' && !pris) { e.preventDefault(); clearTimeout(gestes.t); pos = cible = borne(pos + (abs(e.deltaX) > abs(e.deltaY) ? e.deltaX : e.deltaY) * .0035, 0, portant.length - 1); gestes.t = setTimeout(() => { cible = round(pos); }, 120); } else if (scene === 'stade' && oeil.orbite) { e.preventDefault(); oeil.d = borne(oeil.d + e.deltaY * .15, 80, 420); } }, { passive: false });
+  el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', () => { prise = null; tenu = false; cible = borne(round(pos), 0, max(0, portant.length - 1)); });
+  el.addEventListener('wheel', e => { const p = el.parentElement; if (el !== R.domElement && abs(e.deltaY) > abs(e.deltaX) && p.scrollHeight > p.clientHeight + 2) return; if (scene === 'vestiaire' && mode === 'rail') { e.preventDefault(); clearTimeout(gestes.t); pos = cible = borne(pos + (abs(e.deltaX) > abs(e.deltaY) ? e.deltaX : e.deltaY) * .0035, 0, portant.length - 1); gestes.t = setTimeout(() => { cible = round(pos); }, 120); } else if (scene === 'stade' && oeil.orbite) { e.preventDefault(); oeil.d = borne(oeil.d + e.deltaY * .15, 80, 420); } }, { passive: false });
 }
 function lumiere() { lumV.intensity = nuit ? 1.5 : 1.75; lumR.intensity = nuit ? 2.6 : .8; SV.environmentIntensity = nuit ? .35 : .5; metal.color.set(nuit ? 0x8fa3cc : 0xb4bdcc); cintreM.color.set(nuit ? 0x55648c : 0x20283c); }
 export function creer(canvas) {
@@ -585,7 +584,7 @@ export function creer(canvas) {
 }
 export const monde = {
   /* En vestiaire, le cadrage glisse vers ses nouvelles marges ; sec = tout de suite */
-  marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); pris = false; }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, decrocher(v) { pris = v; }, get decroche() { return pris; }, tourner() { const o = portant[round(pos)]; if (o) { pris = true; o.vl += 8; } },
+  marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, get dos() { return !!portant[round(pos)]?.dos; },
   /* Ouverture de l'app : la barre reste vide un instant, puis les maillots glissent un à un sur la barre */
   pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .8 + min(i, 6) * .32; }); },
   get yBarre() { return (1 - new V3(0, 0, 0).project(cam).y) / 2 * H; },
@@ -593,5 +592,5 @@ export const monde = {
   mode(n) { if (n === nuit) return; nuit = n; if (R) lumiere(); if (stade) construireStade(stade.userData.k); }, set surFoyer(f) { surFoyer = f; }, set surTouche(f) { surTouche = f; }, set surFin(f) { surFin = f; },
   toit(v, attente = 0) { toitC = v ? 1 : 0; toitT = attente; }, fermerToit() { toitC = toitU = 0; if (toitG) poserToit(); }, get couvert() { return !!toitG?.children.length; }, get toitOuvert() { return toitC === 1; },
   get infos() { return R.info.render; },
-  _test: { pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; }, angle(a) { const o = portant[round(pos)]; o.libre = a; o.vl = 0; } }
+  _test: { pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; }, get etat() { return { pos, cible, x: portant[round(pos)]?.x }; } }
 };

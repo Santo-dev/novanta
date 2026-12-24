@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=7';
+import { creer, monde } from './monde.js?v=8';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -51,7 +51,9 @@ function aller(s, retour) {
 }
 const reculer = () => { const s = pile.pop(); if (s) aller(s, true); };
 function dessiner(neuf) { const o = ouvert, y = F.scrollTop; ECRANS[ici.e](neuf); mesurer(); if (o && ouvert1 && !ici.y) { ouvert = true; F.scrollTop = Math.max(ouvert1, y); } if (neuf) { F.classList.remove('neuf'); void F.offsetWidth; F.classList.add('neuf'); if (ici.y) { F.scrollTop = ici.y; ici.y = 0; situer(); } } }
-const teinter = (id, geant) => { E.style.setProperty('--c', '#' + teinte(id)); if (geant !== undefined) { const g = $('geant'); g.textContent = geant; g.style.setProperty('--g', Math.min(46, 150 / Math.max(3, geant.length)) * (large() ? .55 : 1) + 'vw'); } };
+/* La couleur est posée sur le décor seul : sur toute la page, elle ferait recalculer chaque élément */
+let tTeinte = 0;
+const teinter = (id, geant) => { const c = '#' + teinte(id); $('fond').style.setProperty('--c', c); clearTimeout(tTeinte); tTeinte = setTimeout(() => E.style.setProperty('--c', c), 500); if (geant !== undefined) { const g = $('geant'); g.textContent = geant; g.style.setProperty('--g', Math.min(46, 150 / Math.max(3, geant.length)) * (large() ? .55 : 1) + 'vw'); } };
 
 /* ---------- vestiaire ---------- */
 /* Mes équipes : celle qui joue en premier est au milieu du portant */
@@ -59,13 +61,14 @@ const clubs = l => l === 'favoris' ? (([a, b, c]) => [b, a, c])(ordre().map(x =>
 const forme = id => passes(id).slice(0, 5).reverse().map(m => { const r = resultat(m, id); return `<i class="r ${r}" title="${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[r]}">${r}</i>`; }).join('');
 const butsClub = id => passes(id).flatMap(m => buts(m).filter(e => e.eq === id).map(e => [m, e]));
 function panneauClub(id) {
-  const p = place(id), n = avenir(id)[0], d = passes(id)[0], nb = butsClub(id).length, l = ligueDe(id);
+  const p = place(id), n = avenir(id)[0], d = passes(id)[0], l = ligueDe(id);
   const chips = `<div class="chips" role="group" aria-label="Maillots affichés">${[['favoris', 'Mes équipes'], ...Object.entries(PRO)].map(([k, t]) => `<button data-rail="${k}" aria-pressed="${ici.l === k}">${t}</button>`).join('')}</div>`;
   /* .essentiel : ce qu'on voit en ouvrant l'app ; la suite apparaît quand la feuille monte */
   const carte = (m, t, s, e) => `<button class="tuile" data-m="${esc(m.id)}"><small>${t}</small>${img(adv(m, id))}<strong class="${s[0]}">${s[1]}</strong><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(m, id)))}</b><em>${e}</em></button>`;
-  return `<div class="essentiel">${chips}<div class="club"><div><h1>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
-    `<div class="duo">${n ? carte(n, n.etat === 'in' ? 'En ce moment' : 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}`) : ''}</div></div>` +
-    `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + parcoursClub(id);
+  const tete = `<div class="club"><div><h1${court({ id }).length > 9 ? ' class="l"' : ''}>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
+    `<div class="duo">${n ? carte(n, n.etat === 'in' ? 'En ce moment' : 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}`) : ''}</div>`;
+  const suite = () => { const nb = butsClub(id).length; return `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div>` + parcoursClub(id); };
+  return { chips, tete, suite };
 }
 /* Parcours du club : matchs joués, puis à venir, sous l'aperçu */
 function parcoursClub(id) {
@@ -146,7 +149,7 @@ const ECRANS = {
   vestiaire(neuf) {
     const L = clubs(ici.l); ici.i = Math.min(ici.i, L.length - 1); const id = L[ici.i];
     if (neuf) { monde.scene('vestiaire'); monde.maillots(L.map(kitClub), 'rail', ici.i); }
-    teinter(id, court({ id })); C.innerHTML = panneauClub(id);
+    teinter(id, court({ id })); const P = panneauClub(id); clearTimeout(tSuite); tSuite = 0; C.innerHTML = `<div class="essentiel">${P.chips}<div class="tete-club">${P.tete}</div></div>${P.suite()}`;
   },
   matchs(neuf) {
     const v = vedette(), J = Array.from({ length: 76 }, (_, i) => plus(vrai(), i - 30)), blocs = LIGUES.map(l => [l, matchsDe(l)]).filter(b => b[1].length), con = joursConnus(), av = con.filter(j => j < sel).pop(), ap = con.find(j => j > sel);
@@ -229,11 +232,23 @@ document.addEventListener('click', e => {
   else if ('eu' in d) { prefs.europe = !prefs.europe; garder(); b.setAttribute('aria-checked', prefs.europe); if (ici.e === 'matchs') dessiner(true); }
   else if (d.e) { const [l, id] = d.e.split('|'); prefs[l] = +id; garder(); for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); if (['vestiaire', 'matchs', 'classement'].includes(ici.e)) dessiner(true); if (direct) completerFavs().then(() => ici.e === 'vestiaire' && dessiner(true)); }
 });
+/* Pendant le glissement, on ne change que le nom et les deux cartes, sur place. Le reste, caché plus bas, attend que le maillot soit posé */
+let tSuite = 0;
+function suiteClub() {
+  if (!tSuite) return; clearTimeout(tSuite); tSuite = 0; if (ici.e !== 'vestiaire') return;
+  const e = C.querySelector('.essentiel'), id = clubs(ici.l)[ici.i]; while (e.nextSibling) e.nextSibling.remove(); e.insertAdjacentHTML('afterend', panneauClub(id).suite()); const l = C.querySelector('.lst'); if (l && !large()) l.style.minHeight = F.clientHeight - 118 + 'px';
+}
+let tRang = 0;
 monde.surFoyer = (k, i) => {
-  if (ici.e === 'vestiaire') { if (ici.i === i) return; ici.i = i; const s = C.querySelector('.chips')?.scrollLeft; dessiner(); C.querySelector('.chips').scrollLeft = s; C.classList.remove('change'); void C.offsetWidth; C.classList.add('change'); }
-  else if (ici.e === 'classement') { if (ici.i === i) return; const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (l[ici.i]?.id === prefs[ici.l]) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id)); const f = F.getBoundingClientRect(), t = T[i].getBoundingClientRect(), bas = f.bottom - 60; if (t.bottom > bas) F.scrollBy({ top: t.bottom - bas, behavior: 'smooth' }); else if (t.top < f.top + 60) F.scrollBy({ top: t.top - f.top - 60, behavior: 'smooth' }); }
+  if (ici.i === i) return;
+  if (ici.e === 'vestiaire') { ici.i = i; aide(''); teinter(k.id, court({ id: k.id })); C.querySelector('.tete-club').innerHTML = panneauClub(k.id).tete; clearTimeout(tSuite); tSuite = setTimeout(suiteClub, 480); if (ouvert || large()) suiteClub(); }
+  else if (ici.e === 'classement') {
+    const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (l[ici.i]?.id === prefs[ici.l]) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id));
+    /* La liste suit une fois le maillot posé : défiler fige la 3D */
+    clearTimeout(tRang); tRang = setTimeout(() => { if (ici.e !== 'classement' || !T[i].isConnected || doigt) return; const f = F.getBoundingClientRect(), r = T[i].getBoundingClientRect(), bas = f.bottom - 60; if (r.bottom > bas) F.scrollBy({ top: r.bottom - bas, behavior: 'smooth' }); else if (r.top < f.top + 60) F.scrollBy({ top: r.top - f.top - 60, behavior: 'smooth' }); }, 520);
+  }
 };
-monde.surTouche = (q, k) => { if (q === 'focus') { if (ici.e === 'vestiaire' && ouvert1) { monter(true); return true; } return false; } if (q === 'decroche') aide(k.dosNum ? 'Glisse pour le tourner, au dos : sa place' : 'Glisse pour le tourner'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
+monde.surTouche = (q, k) => { if (q === 'dos' && k.dosNum) aide('Au dos : sa place au classement'); if (q === 'balade') { ici.spot = 'libre'; dessiner(); aide('Glisse pour regarder autour de toi'); } if (q === 'maillot' && ici.e === 'matchs') { const v = vedette(); if (v) ouvrirMatch(v.id); } };
 setInterval(() => { const p = $('prog'); if (p) p.style.transform = `scaleX(${monde.temps})`; }, 60);
 /* Deux positions de repos : l'aperçu (0) et la liste (cran). On rejoint l'une ou l'autre selon le sens du doigt */
 const cran = () => { const s = C.querySelector('.parc'); return Math.min(F.scrollHeight - F.clientHeight, s ? Math.round(F.scrollTop + s.previousElementSibling.getBoundingClientRect().bottom - F.getBoundingClientRect().top + 4) : $('vide').offsetHeight); };
@@ -243,11 +258,11 @@ function poser() {
   if (doigt || glisse || large() || PLEIN.includes(ici.e)) return; const y = F.scrollTop, k = cran();
   if (ouvert1) { if (y > 3 && y < ouvert1 - 3) monter(sens >= 0); else situer(); } else if (y > 3 && y < k - 3) glisser(sens < 0 ? 0 : k);
 }
-function situer() { if (!ouvert1) return; ouvert = F.scrollTop > ouvert1 / 2; if (ouvert) monde.decrocher(false); }
+function situer() { if (!ouvert1) return; ouvert = F.scrollTop > ouvert1 / 2; }
 /* Monte ou descend la feuille sans défiler : elle est posée à l'arrivée et le glissement est confié à la carte graphique */
 let pose = 0;
 function monter(v) {
-  const y = F.scrollTop; cancelAnimationFrame(glisse); glisse = 0; pose = performance.now(); F.scrollTop = yAv = v ? ouvert1 : 0; F.classList.remove('colle'); ouvert = v; monde.decrocher(false); monde.gel(false); aide(''); clearTimeout(tDef); tDef = setTimeout(repos, 540);
+  const y = F.scrollTop; cancelAnimationFrame(glisse); glisse = 0; pose = performance.now(); F.scrollTop = yAv = v ? ouvert1 : 0; F.classList.remove('colle'); ouvert = v; if (v) suiteClub(); monde.gel(false); aide(''); clearTimeout(tDef); tDef = setTimeout(repos, 540);
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('panneau').animate([{ transform: `translateY(${F.scrollTop - y}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.22,1,.3,1)' });
 }
 addEventListener('touchstart', () => { doigt = true; sens = 0; cancelAnimationFrame(glisse); glisse = 0; }, { passive: true, capture: true });
@@ -255,7 +270,7 @@ for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.t
 const repos = () => { const v = $('vide').offsetHeight; monde.gel(v > 40 && F.scrollTop > v * .85); poser(); };
 /* La 3D se met en pause pendant le défilement et quand le panneau la recouvre */
 let tDef; F.addEventListener('scroll', () => {
-  const y = F.scrollTop; if (Math.abs(y - yAv) > .5) sens = Math.sign(y - yAv); if (y === yAv && performance.now() - pose < 200) return; yAv = y; F.classList.toggle('colle', y > ($('vide').offsetHeight + 10) && y >= cran() - 12); monde.gel(true); clearTimeout(tDef); tDef = setTimeout(repos, 130);
+  const y = F.scrollTop; if (y > 2) suiteClub(); if (Math.abs(y - yAv) > .5) sens = Math.sign(y - yAv); if (y === yAv && performance.now() - pose < 200) return; yAv = y; F.classList.toggle('colle', y > ($('vide').offsetHeight + 10) && y >= cran() - 12); monde.gel(true); clearTimeout(tDef); tDef = setTimeout(repos, 130);
 }, { passive: true });
 /* Les zones hors du panneau (en-tête, onglets, marges) entraînent aussi le défilement, avec le même élan */
 { let t = null, elan = 0;
@@ -263,6 +278,10 @@ let tDef; F.addEventListener('scroll', () => {
   addEventListener('touchmove', e => { if (!t) return; const p = e.touches[0], dx = p.clientX - t.x, dy = p.clientY - t.y; if (!t.sens) { if (Math.hypot(dx, dy) < 7) return; t.sens = Math.abs(dy) > Math.abs(dx) ? 1 : -1; } if (t.sens < 0) return; if (e.cancelable) e.preventDefault(); const d = Math.max(1, e.timeStamp - t.h); F.scrollTop -= dy; t.v = t.v * .6 - dy / d * .4; t.x = p.clientX; t.y = p.clientY; t.h = e.timeStamp; }, { passive: false });
   const lacher = e => { if (t?.sens > 0 && e.timeStamp - t.h < 80) { let v = t.v, h = performance.now(); const pas = n => { const d = Math.min(40, n - h); h = n; F.scrollTop += v * d; v *= .998 ** d * .985; if (Math.abs(v) > .03) elan = requestAnimationFrame(pas); }; elan = requestAnimationFrame(pas); } t = null; };
   addEventListener('touchend', lacher, { passive: true }); addEventListener('touchcancel', () => { t = null; }, { passive: true }); }
+/* Glisser de côté sur la zone du club change aussi de maillot */
+{ let t = null;
+  F.addEventListener('touchstart', e => { const p = e.touches[0]; t = ouvert1 && !ouvert && e.touches.length === 1 && e.target.closest('#panneau') && !e.target.closest('.chips') ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
+  F.addEventListener('touchmove', e => { if (!t) return; const p = e.touches[0], dx = p.clientX - t.x, dy = p.clientY - t.y; if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) t = null; else if (Math.abs(dx) > 28) { monde.aller(monde.foyer - Math.sign(dx)); t = null; } }, { passive: true }); }
 addEventListener('keydown', e => { if ($('reglages').open) return; if (e.key === 'Escape') reculer(); const p = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (p && ['vestiaire', 'classement'].includes(ici.e)) monde.aller(monde.foyer + p); if (p && ici.e === 'buts') { const n = ici.i + p; if (n >= 0 && n < listeButs().length) { ici.i = n; dessiner(true); } } });
 addEventListener('resize', mesurer);
 
@@ -277,7 +296,7 @@ sombre.addEventListener('change', theme); const oTheme = new MutationObserver(th
 /* ---------- ouverture : le logo se dessine, ses traits deviennent la barre du portant, les maillots arrivent, puis les infos ---------- */
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));
 async function ouvrir() {
-  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Touche pour les infos, maintiens pour tourner'); };
+  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Glisse pour changer, touche pour retourner'); };
   if (!O || location.hash === '#test' || matchMedia('(prefers-reduced-motion:reduce)').matches) return fini();
   let passer; const touche = new Promise(ok => { passer = ok; }); O.addEventListener('pointerdown', passer, { once: true });
   /* Tout se prépare derrière le logo : police, écussons, textures */
