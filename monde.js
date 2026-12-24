@@ -12,48 +12,97 @@ const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const POLICE = '"Gantari",system-ui,sans-serif';
 
-let R, W = 1, H = 1, haut = 0, bas = 0, gauche = 0, droite = 0, nuit = false, scene = 'vestiaire', env;
+let R, W = 1, H = 1, haut = 0, bas = 0, gauche = 0, droite = 0, hautC = 0, basC = 0, grand = false, nuit = false, scene = 'vestiaire', env;
 const cam = new THREE.PerspectiveCamera(30, 1, .05, 900);
 const SV = new THREE.Scene(), SS = new THREE.Scene();
 
 /* ================= MAILLOTS ================= */
-/* Une seule géométrie pour tous : corps, manches et col, avec une texture par club */
+/* Une géométrie par forme de col, partagée par tous les clubs, avec une texture par club */
+/* Le volume est celui d'un maillot porté : buste, épaules, bras et cou fondus en une seule surface lisse (vol = 0).
+   Devant, dos et manches sont cousus sur cette surface et partagent les mêmes points : ni marche ni creux entre épaule, manche et col. */
 const ZF = [0, 430 / 1024], ZD = [430 / 1024, 860 / 1024], ZM = [[868 / 1024, 928 / 1024], [934 / 1024, 994 / 1024]], ZC = 1011 / 1024;   // devant, dos, manches
-function geoMaillot() {
+const fondre = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
+const BR = [.345, -.185], BD = [.7, -.714];   // articulation de l'épaule et direction du bras
+function vol(x, y, z) {
+  const X = abs(x), bs = borne((-y - .2) / 1.1, 0, 1), c = z < 0 ? -1 : 1, b = borne((-y - .3) / 1.1, 0, 1);
+  const w = .487 - .022 * sin(bs * PI) + .02 * max(0, -y - .8) - .05 * doux((y + .5) / .35), d = .16 + .012 * bs - .03 * doux((y + .42) / .34);
+  const pli = .016 * b * sin(c * x * 17 + c * 2 + y * 2.2) + .011 * b * sin(c * x * 31 - y * 4.5 + c) + .01 * sin((X - y * .75) * 15 + c * 3) * borne(1 - abs(y + .5) * 2.4, 0, 1);
+  const g = ((X / w) ** 2.45 + (abs(z) / d) ** 2.45) ** (1 / 2.45) + 1e-6;
+  let f = hypot(x, z) * (1 - 1 / g) - pli * min(1, abs(z) / d) * (1 - min(1, X / .47) ** 4 * doux((y + .75) / .2)); f = -fondre(-f, -(y + .14), .14);
+  let t = borne(((X - .1) * .245 + (y + .07) * -.115) / .07325, 0, 1); f = fondre(f, hypot(X - .1 - .245 * t, y + .07 + .115 * t, z * 1.04) - mel(.078, .134, t), .1);   // trapèze
+  t = max(0, (X - BR[0]) * BD[0] + (y - BR[1]) * BD[1]); const px = X - BR[0] - BD[0] * t, py = y - BR[1] - BD[1] * t, a = Math.atan2(z, px + py);
+  f = fondre(f, hypot(px, py, z * mel(1.04, 1.28, min(1, t / .5))) - mel(.134, .144, doux(t / .45)) - (.007 * sin(t * 26 + a * 2) + .005 * sin(a * 5 + t * 9)) * doux(t / .2), .075);   // manche
+  const h = max(0, -y - .02); return fondre(f, (hypot(x / .158, z / .098) - 1) * .115 + h * h * 5, .07);   // encolure
+}
+const pente = (p, e = 1e-3) => new V3(vol(p.x + e, p.y, p.z) - vol(p.x - e, p.y, p.z), vol(p.x, p.y + e, p.z) - vol(p.x, p.y - e, p.z), vol(p.x, p.y, p.z + e) - vol(p.x, p.y, p.z - e)).divideScalar(2 * e);
+const plaquer = p => { for (let i = 0; i < 7; i++) { const f = vol(p.x, p.y, p.z); if (abs(f) < 1e-5) break; const g = pente(p); if (abs(p.z) < 1e-9) g.z = 0; p.addScaledVector(g, -borne(f / max(.05, g.lengthSq()), -.06, .06)); } return p; };
+/* Trois coupes, une par col : rond, v, polo */
+function geoMaillot(col) {
   const P = [], N = [], U = [], I = [];
-  const tube = (n, m, f, uv) => {
-    const b = P.length / 3, e = 1e-3;
-    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
-      const u = i / n, v = j / m, p = f(u, v), a = f(u + e, v), c = f(u - e, v), d = f(u, min(1, v + e)), g = f(u, max(0, v - e));
-      const n1 = new V3(a[0] - c[0], a[1] - c[1], a[2] - c[2]).cross(new V3(d[0] - g[0], d[1] - g[1], d[2] - g[2])).normalize();
-      P.push(...p); N.push(n1.x, n1.y, n1.z); U.push(...uv(u, v, p));
+  const ajouter = (p, n, uv) => { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); U.push(...uv); };
+  const tisser = (n, m, f, base = P.length / 3) => {   // f(i, j) => [point, normale, uv] ; le sens des faces suit la normale
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) ajouter(...f(i, j));
+    const v = k => new V3(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]); let s = 0;
+    for (let j = 1; j < m; j++) for (let i = 0; i < n; i += 3) { const q = base + j * (n + 1) + i; s += sign(v(q + 1).sub(v(q)).cross(v(q + n + 1).sub(v(q))).dot(new V3(N[q * 3], N[q * 3 + 1], N[q * 3 + 2]))); }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = base + j * (n + 1) + i, a = k + 1, b = k + n + 1; s > 0 ? I.push(k, a, b, a, b + 1, b) : I.push(k, b, a, a, b, b + 1); }
+  };
+  const surface = p => { plaquer(p); return [p, pente(p).normalize()]; };
+  const NA = 16, NB = 22, NE = 8, NX = 40, m = NB + NA + NE, fond = col === 'v' ? -.2 : -.082;
+  /* Emmanchure : a = 0 sur l'épaule, PI sous le bras */
+  const emm = (a, c) => new V3(.412 + .074 * (1 - cos(a)) / 2 - .02 * sin(a) ** 2, -.32 + .242 * cos(a), a % PI ? .125 * sin(a) * c : 0);
+  const bord = (j, c) => {   // du bas du maillot à l'aisselle, puis l'emmanchure, puis la couture d'épaule jusqu'au cou
+    if (j <= NB) { const y = mel(-1.3, -.562, j / NB); return new V3(.486, y, 0); }
+    if (j <= NB + NA) return emm(PI * (1 - (j - NB) / NA), c);
+    const t = (j - NB - NA) / NE; return new V3(mel(.412, .168, t), mel(-.078, .004, t), 0);
+  };
+  const cou = [[], []];
+  for (const c of [1, -1]) {
+    const G = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= NX; i++) {
+    const B = bord(j, c), h = borne((j - NB) / (NA + NE), 0, 1), q = -cos(PI * i / NX), s = i % NX ? sin(PI * i / NX) : 0, bas = c > 0 ? fond : -.012;
+    B.x *= i < NX / 2 ? -1 : 1; const X = plaquer(B); X.x = abs(X.x); const r = mel(abs(q) ** -.18 || 0, 1, h), pointe = c > 0 && col === 'v' ? h ** 2 : 0, f = mel(s * s, 1 - abs(q), pointe);
+    const p = new V3(mel(q * (abs(q) < 1e-4 ? 0 : r), i / NX * 2 - 1, doux((j - NB + 3) / 6) * (1 - doux((j - NB - NA) / NE))) * X.x, X.y + (mel(j <= NB ? X.y : -.562, bas, h ** .9) - X.y) * f, i % NX ? X.z + c * s ** .8 * mel(.17, .1, h) * (1 - abs(X.z) * 3) : X.z);
+    if (i % NX === 0) p.x = sign(q) * X.x;
+    G.push(p);
     }
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = b + j * (n + 1) + i; I.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1); }
-  };
-  const larg = y => y > -.2 ? mel(.17, .5, (min(1, -y / .2)) ** .72) : mel(.5, .485, 0) - .022 * sin(borne((-y - .2) / 1.1, 0, 1) * PI) + .02 * max(0, (-y - .8));
-  const prof = y => y > -.2 ? mel(.085, .16, (min(1, -y / .2)) ** .6) : .16 + .012 * borne((-y - .2) / 1, 0, 1);
-  const pli = (x, y, c) => { const b = borne((-y - .12) / 1.2, 0, 1); return .016 * b * sin(x * 17 + c * 2 + y * 2.2) + .011 * b * sin(x * 31 - y * 4.5 + c) + .012 * sin((abs(x) - y * .75) * 15 + c * 3) * borne(1 - abs(y + .42) * 2, 0, 1); };
-  const demi = c => (u, v) => {
-    const y = -1.3 * (1 - v), a = PI * u, w = larg(y), d = prof(y), q = cos(a), s = sin(a), x = -q * (abs(q) ** -.18 || 0) * w * (abs(q) < 1e-4 ? 0 : 1);
-    return [c * (x || 0), y - .012 * s * (1 - v) * sin(x * 9), c * ((s ** .8 || 0) * d + s * pli(x, y, c))];
-  };
-  const carte = z => (u, v, p) => [mel(...z, borne((z === ZF ? p[0] : -p[0]) / 1.1 + .5, 0, 1)), borne((p[1] + 1.33) / 1.36, 0, 1)];
-  tube(40, 44, demi(1), carte(ZF)); tube(40, 44, demi(-1), carte(ZD));
-  for (const c of [-1, 1]) tube(22, 16, (u, v) => {
-    const a = 2 * PI * u * c, l = v * .47, q = doux(v * 1.9), ax = .375 + l * .7, ay = -.19 - l * .7, r = mel(.105, .142, q), e = mel(.075, .098, q), f = .008 * sin(v * 13 + a * 2) + .006 * sin(a * 5 + v * 4);
-    const n = cos(a) * (r + f);
-    return [c * (ax + n * .75), ay + n * .66, sin(a) * (e + f)];
-  }, (u, v) => [mel(...ZM[c < 0 ? 0 : 1], .1 + .8 * abs(u * 2 - 1)), 1 - v]);
-  tube(36, 10, (u, v) => { const a = 2 * PI * u, b = -2 * PI * v, r = .021, x = cos(a), z = sin(a), k = 1 + cos(b) * r / .13; return [x * .172 * k, .004 + sin(b) * r * 1.3 - .052 * max(0, z) ** 2, z * .092 * k]; }, () => [ZC, .5]);
+    /* On détend la grille avant de la plaquer, pour des mailles régulières et sans repli */
+    for (let l = 0; l < 12; l++) for (let j = 1; j < m; j++) for (let i = 1; i < NX; i++) { const k = j * (NX + 1) + i; G[k].multiplyScalar(2).add(G[k - 1]).add(G[k + 1]).add(G[k - NX - 1]).add(G[k + NX + 1]).divideScalar(6); }
+    tisser(NX, m, (i, j) => {
+    const s = i % NX ? sin(PI * i / NX) : 0, [o, n] = surface(G[j * (NX + 1) + i]); if (j === m) cou[c > 0 ? 0 : 1].push([o.clone(), n.clone()]);
+    if (j < NB) o.y -= .012 * s * (1 - j / NB) * sin(c * o.x * 9);
+    return [o, n, [mel(...(c > 0 ? ZF : ZD), borne(c * o.x / 1.1 + .5, 0, 1)), borne((o.y + 1.33) / 1.36, 0, 1)]];
+  });
+  }
+  for (const c of [-1, 1]) tisser(2 * NA, 16, (i, j) => {
+    const droit = q => { q.x *= c; return q; }, a = PI * i / NA, v = j / 16, E = plaquer(droit(emm(a > PI ? 2 * PI - a : a, a > PI ? -1 : 1))), l = .47, n = cos(a) * .14;
+    const p = E.lerp(droit(new V3(BR[0] + .035 + BD[0] * l + n * .714, BR[1] - .035 + BD[1] * l + n * .7, i % NA ? sin(a) * .12 : 0)), v);
+    const [o, w] = surface(p);
+    return [o, w, [mel(...ZM[c < 0 ? 0 : 1], .1 + .8 * abs(i / NA - 1)), 1 - v]];
+  });
+  /* Col : un bord-côte cousu sur l'encolure, et le rabat du polo couché sur les épaules */
+  const tour = [...cou[0], ...cou[1].slice(1, -1).reverse()], nt = tour.length, au = k => tour[(k + nt) % nt], uvc = [ZC, .5];
+  for (let l = 0; l < 4; l++) { const Q = tour.map((_, k) => col === 'v' && k === NX / 2 ? au(k) : [au(k)[0].clone().multiplyScalar(2).add(au(k - 1)[0]).add(au(k + 1)[0]).divideScalar(4), au(k)[1].clone().multiplyScalar(2).add(au(k - 1)[1]).add(au(k + 1)[1]).normalize()]); Q.forEach((q, k) => { tour[k] = q; }); }
+  const haut = tour.map(([, n], k) => au(k + 1)[0].clone().sub(au(k - 1)[0]).cross(n).normalize()); if (haut[NX / 2].y < 0) haut.forEach(h => h.negate());
+  tisser(nt, 8, (i, j) => {
+    const k = i % nt, [p, n] = tour[k], h = haut[k], a = 2 * PI * j / 8;
+    return [p.clone().addScaledVector(h, .011 + .021 * cos(a)).addScaledVector(n, .001 + .011 * sin(a)), h.clone().multiplyScalar(cos(a) * .5).addScaledVector(n, sin(a)).normalize(), uvc];
+  });
+  if (col === 'polo') {
+    const pts = [], n1 = nt - 4, n2 = 6;
+    for (let j = 0; j <= n2; j++) for (let i = 0; i <= n1; i++) {
+      const k = (NX / 2 + 2 + i) % nt, [p, n] = tour[k], h = haut[k], dv = abs(i / n1 * 2 - 1), l = .074 + .05 * dv ** 9, o = p.clone();
+      if (j < 3) o.addScaledVector(h, [.012, .036, .04][j]).addScaledVector(n, [-.004, .002, .014][j]);
+      else { const s = l * (j - 2.6) / 3.4; plaquer(o.addScaledVector(h, -s)); o.addScaledVector(pente(o).normalize(), .021 - .008 * (j - 3) / 3); o.x += sign(o.x) * dv ** 9 * s * .35; }
+      pts.push(o);
+    }
+    const A = (i, j) => pts[borne(j, 0, n2) * (n1 + 1) + borne(i, 0, n1)];
+    const nor = (i, j) => A(i + 1, j).clone().sub(A(i - 1, j)).cross(A(i, j + 1).clone().sub(A(i, j - 1))).normalize(), se = sign(nor(n1 >> 1, 5).dot(au(NX / 2 + 2 + (n1 >> 1))[1]));
+    tisser(n1, n2, (i, j) => [A(i, j), nor(i, j).multiplyScalar(se), uvc]);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   return g;
 }
-const GEO = geoMaillot();
-/* Cols : un polo rabattu ou un V, ajoutés au col rond de base */
-const geoCol = (v0) => { const P = [], I = [], n = 40; for (let i = 0; i <= n; i++) { const a = PI / 2 + .16 + (2 * PI - .32) * i / n, x = cos(a), z = sin(a), f = max(0, z), av = f ** 6; P.push(x * .165, .035 - .05 * f * f, z * .088, x * (.2 + .012 * av), .062 - .085 * f * f, z * .118 + .006, x * (.262 - .05 * av), -.02 - .1 * f * f - .055 * av, z * .148 + .012 + .02 * f); } for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const k = i * 3 + j; I.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-const geoPolo = geoCol(), geoV = (() => { const s = new THREE.Shape(); s.moveTo(-.105, .0); s.lineTo(0, -.165); s.lineTo(.105, .0); s.lineTo(.078, .012); s.lineTo(0, -.118); s.lineTo(-.078, .012); return new THREE.ShapeGeometry(s); })(), geoVi = (() => { const s = new THREE.Shape(); s.moveTo(-.08, .01); s.lineTo(0, -.122); s.lineTo(.08, .01); return new THREE.ShapeGeometry(s); })();
-{ for (const g of [geoV, geoVi]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, .112 + max(0, -p.getY(i)) * .36 - abs(p.getX(i)) * .1 + (g === geoV ? .006 : .003)); g.computeVertexNormals(); } }
+const GEO = {}, geo = c => GEO[c] ??= geoMaillot(c);
 const logos = new Map();
 const logo = src => logos.get(src) || logos.set(src, new Promise(ok => { const i = new Image(); if (!src.startsWith('data:')) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; })).get(src);
 let trame;
@@ -95,31 +144,34 @@ function peindre(c, g, k, bmp) {
   if (k.dosNom) ecrire(k.dosNom.toUpperCase(), 128, `800 40px ${POLICE}`, 10);
   if (k.dosNum) ecrire(k.dosNum, 318, `900 190px ${POLICE}`, 18);
 }
-const TEXT = new Map();
+const TEXT = new Map(), prets = [];
 function texture(k) {
   const cle = k.id + '|' + k.dosNum + k.tenue[0]; if (TEXT.has(cle)) return TEXT.get(cle);
   const [c, g] = toile(1024, 512), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  peindre(c, g, k); logo(k.logo).then(b => { peindre(c, g, k, b); t.needsUpdate = true; reveil(); });
+  peindre(c, g, k); prets.push(logo(k.logo).then(b => { peindre(c, g, k, b); t.needsUpdate = true; reveil(); }));
   document.fonts?.load(`900 40px ${POLICE}`).then(() => logo(k.logo)).then(b => { peindre(c, g, k, b); t.needsUpdate = true; reveil(); });
   TEXT.set(cle, t); return t;
 }
 const metal = new THREE.MeshStandardMaterial({ color: 0xc3cbd8, metalness: 1, roughness: .24 }), cintreM = new THREE.MeshStandardMaterial({ color: 0x20283c, roughness: .4, metalness: .2 });
 const geoCrochet = new THREE.TorusGeometry(.055, .0085, 8, 26, PI * 1.35), geoTige = new THREE.CylinderGeometry(.0085, .0085, .3, 8);
-const geoBras = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V3(-.41, -.15, 0), new V3(-.17, -.02, 0), new V3(0, .035, 0), new V3(.17, -.02, 0), new V3(.41, -.15, 0)]), 30, .02, 8);
+const geoBras = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V3(-.38, -.16, 0), new V3(-.17, -.06, 0), new V3(0, .03, 0), new V3(.17, -.06, 0), new V3(.38, -.16, 0)]), 30, .02, 8);
 class Maillot {
   constructor(k) {
     this.k = k; this.g = new THREE.Group(); this.corps = new THREE.Group(); this.u = { uB: { value: 0 }, uT: { value: Math.random() * 9 }, uA: { value: 0 } };
     const M = new THREE.MeshPhysicalMaterial({ map: texture(k), roughness: .58, side: THREE.DoubleSide, bumpMap: tissu(), bumpScale: .5, sheen: .22, sheenRoughness: .5, sheenColor: new THREE.Color(0xffffff), envMapIntensity: .8 });
     M.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = 'uniform float uB,uT,uA;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float bh=max(0.,-position.y);transformed.x+=uB*bh*bh;transformed.z+=(sin(position.x*5.+uT*2.1+bh*3.)*.014+sin(position.x*9.-uT*1.4)*.006)*bh*(1.+uA*4.);`); };
-    this.mat = M; this.m = new THREE.Mesh(GEO, M); this.m.userData.maillot = this;
+      float bh=max(0.,-position.y);transformed.x+=uB*bh*bh;transformed.z+=(sin(position.x*5.+uT*2.1+bh*3.)*.014+sin(position.x*9.-uT*1.4)*.006)*bh*(1.+uA*4.);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if(!gl_FrontFacing)diffuseColor.rgb*=.42;`); };   // l'intérieur du maillot reste dans l'ombre
+    this.mat = M; const kc = KITS[k.id]; this.m = new THREE.Mesh(geo(kc && kc.a === k.tenue[0] ? kc.c[0] : 'rond'), M); this.m.userData.maillot = this;
     const c = new THREE.Mesh(geoCrochet, metal), t = new THREE.Mesh(geoTige, metal); c.position.y = .37; c.rotation.z = -.35 * PI; t.position.y = .17;
-    this.corps.add(this.m, new THREE.Mesh(geoBras, cintreM), c, t); this.corps.position.y = -.425; const kc = KITS[k.id]; if (kc && kc.a === k.tenue[0] && kc.c[0] !== 'rond') { const mc = new THREE.MeshStandardMaterial({ color: '#' + kc.c[1], roughness: .7, side: THREE.DoubleSide }); if (kc.c[0] === 'polo') { this.corps.add(new THREE.Mesh(geoPolo, mc)); } else this.corps.add(new THREE.Mesh(geoV, mc), new THREE.Mesh(geoVi, new THREE.MeshStandardMaterial({ color: '#' + kc.a, roughness: .95 }))); if (kc.c[0] === 'v') this.corps.children.at(-1).material.color.multiplyScalar(.45); } this.g.add(this.corps);
+    this.corps.add(this.m, new THREE.Mesh(geoBras, cintreM), c, t); this.corps.position.y = -.425; this.g.add(this.corps);
     this.a = 0; this.va = 0; this.ry = 1.2; this.vy = 0; this.x = 0; this.px = 0; this.z = 0; this.y = 0; this.e = 1; this.vp = 0; this.neuf = true; this.libre = 0; this.vl = 0;
   }
   avancer(c, dt) {
+    if (this.retard > 0) { this.retard -= dt; this.x = this.px = c.x + 3.2; this.z = c.z; this.y = c.y; this.e = c.e; this.ry = c.ry + 1.5; this.vy = this.va = this.vp = 0; this.neuf = false; this.elan = 0; this.g.position.x = this.x; return; }
     if (this.neuf) { this.x = this.px = c.x + 1.6; this.z = c.z; this.y = c.y; this.e = c.e; this.ry = c.ry + .8; this.neuf = false; }
-    const k = 1 - Math.exp(-dt * 8), av = this.x; this.x += (c.x - this.x) * k; this.z += (c.z - this.z) * k; this.y += (c.y - this.y) * k; this.e += (c.e - this.e) * k;
+    this.elan = min(1, (this.elan ?? 1) + dt * .9); const k = 1 - Math.exp(-dt * mel(3.4, 8, this.elan)), av = this.x; this.x += (c.x - this.x) * k; this.z += (c.z - this.z) * k; this.y += (c.y - this.y) * k; this.e += (c.e - this.e) * k;
     const v = (this.x - av) / max(dt, .001), acc = (v - this.vp) / max(dt, .001); this.vp = v;
     this.va += (-46 * this.a - 3.4 * this.va - borne(acc, -60, 60) * .32) * dt; this.a = borne(this.a + this.va * dt, -.6, .6);
     this.vy += (70 * (c.ry - this.ry) - 9.5 * this.vy) * dt; this.ry += this.vy * dt;
@@ -159,7 +211,7 @@ function placer(dt) {
     o.g.visible = abs(c.x) < 1.2 * cadreAspect() + 1.1; o.avancer(c, dt);
   });
   const f = portant[foyer], T = mode === 'rail' && f?.k.etiq; etiq.visible = !!T;
-  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .3 * f.e, -.2, f.z + .27); etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
+  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .37 * f.e, -.2, f.z + .27); etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
   return foyer;
 }
 const lumV = new THREE.DirectionalLight(0xffffff, 2.1); lumV.position.set(-1.6, 1.6, 3); const lumR = new THREE.DirectionalLight(0x7aa8ff, 1.4); lumR.position.set(2.6, .4, -1.6); SV.add(lumV, lumR, new THREE.HemisphereLight(0xffffff, 0x8896b8, .4));
@@ -490,7 +542,7 @@ function cadrer() {
   cam.aspect = W / H; const dx = (droite - gauche) / 2, dy = (bas - haut) / 2; cam.setViewOffset(W, H, dx, dy, W, H);
 }
 function camVestiaire(dt) {
-  const h = max(120, H - haut - bas), a = (W - gauche - droite) / h, larg = mode === 'duel' ? 2.35 : 1.5, hauteur = mode === 'duel' ? 1.72 : 2.12, tan = Math.tan(15 * PI / 180);
+  const h = max(120, H - hautC - basC), a = (W - gauche - droite) / h, larg = mode === 'duel' ? 2.35 : grand ? 1.62 : 1.5, hauteur = mode === 'duel' ? 1.72 : grand ? 1.92 : 2.12, tan = Math.tan(15 * PI / 180);
   const d = max(hauteur / 2 / tan * H / h, larg / 2 / tan * H / (h * a)) + .1; oeil.dv = oeil.dv ? mel(oeil.dv, d, 1 - Math.exp(-dt * 7)) : d; if (cam.fov !== 30) { cam.fov = 30; cam.updateProjectionMatrix(); }
   cam.position.set(0, mode === 'duel' ? -.68 : -.82, oeil.dv); cam.lookAt(0, mode === 'duel' ? -.7 : -.86, 0);
 }
@@ -498,7 +550,8 @@ function image(t) {
   if (!arret) requestAnimationFrame(image); if (document.hidden || gele) { prec = t; return; } if (scene === 'vestiaire' && !prise && repos > 2 && (saut = !saut)) return; pas(borne((t - prec) / 1000, 0, .05)); prec = t;
 }
 function pas(dt) {
-  tps += dt; repos = prise || abs(vPos) > .02 ? 0 : repos + dt; cadrer();
+  tps += dt; repos = prise || abs(vPos) > .02 || portant.some(o => o.retard > 0) ? 0 : repos + dt;
+  { const k = scene === 'vestiaire' ? 1 - Math.exp(-dt * 7) : 1; haut = mel(haut, hautC, k); bas = mel(bas, basC, k); } cadrer();
   if (scene === 'vestiaire') { const n = dt > .025 ? 2 : 1; let f; for (let i = 0; i < n; i++) f = placer(dt / n); if (f !== undefined && f !== dernierFoyer) { dernierFoyer = f; surFoyer?.(portant[f].k, f); } camVestiaire(dt); R.render(SV, cam); }
   else { vent.value += dt; if (action) jouerAction(dt); camStade(dt, tps); R.render(SS, cam); }
 }
@@ -515,7 +568,7 @@ function gestes(el) {
     if (!prise) return; const p = prise; prise = null; tenu = false; const clic = bouge < 8 && performance.now() - t0 < 500;
     if (scene === 'vestiaire') {
       if (mode === 'rail') cible = borne(round(pos + borne((p.v || 0) * 9, -2.5, 2.5)), 0, portant.length - 1);
-      if (clic && mode === 'rail') { const i = portant.indexOf(p.o); if (pris) { if (i !== round(pos)) pris = false; else { p.o.vl += 9; } } else if (i >= 0) { if (i === round(pos)) { pris = true; surTouche?.('decroche', p.o.k); } else cible = i; } }
+      if (clic && mode === 'rail') { const i = portant.indexOf(p.o); if (pris) { if (i !== round(pos)) pris = false; else { p.o.vl += 9; } } else if (i >= 0) { if (i === round(pos)) { if (surTouche?.('focus', p.o.k)) return; pris = true; surTouche?.('decroche', p.o.k); } else cible = i; } }
       else if (clic && p.o) surTouche?.('maillot', p.o.k);
     } else if (clic && !action && stade && oeil.spot !== 'compo') { viser(e); const h = ray.intersectObjects([...stade.children, ...(toitU < .5 ? toitG.children : [])].filter(o => o.isMesh), false)[0]; if (h && h.distance < 620) { const q = h.point.clone(); if (abs(q.x) < 330 && abs(q.z) < 300) { const d = new V3(-q.x, 0, -q.z); const vise = q.y < .6 ? new V3(q.x < 0 ? 52 : -52, 5, 0) : new V3(0, 0, 0); q.y = max(q.y, 0) + 1.8; if (q.y > 2.6) q.add(d.normalize().multiplyScalar(1.2)); if (q.distanceTo(vise) < 8) vise.set(0, 5, 0); oeil.spot = 'libre'; oeil.fov = 64; oeil.vit = 2; regard(q, vise); surTouche?.('balade'); } } }
   };
@@ -529,10 +582,14 @@ export function creer(canvas) {
   const taille = () => { W = innerWidth; H = innerHeight; R.setSize(W, H, false); reveil(); }; taille(); addEventListener('resize', taille); requestAnimationFrame(t => { prec = t; image(t); });
 }
 export const monde = {
-  marges(h, b, d = 0) { haut = h; bas = b; droite = d; }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); pris = false; }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, decrocher(v) { pris = v; }, get decroche() { return pris; }, tourner() { const o = portant[round(pos)]; if (o) { pris = true; o.vl += 8; } },
+  /* En vestiaire, le cadrage glisse vers ses nouvelles marges ; sec = tout de suite */
+  marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); pris = false; }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, decrocher(v) { pris = v; }, get decroche() { return pris; }, tourner() { const o = portant[round(pos)]; if (o) { pris = true; o.vl += 8; } },
+  /* Ouverture de l'app : les maillots attendent hors champ, puis glissent un à un sur la barre */
+  pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .05 + min(i, 6) * .15; }); },
+  get yBarre() { return (1 - new V3(0, 0, 0).project(cam).y) / 2 * H; },
   gel(v) { gele = v; }, gestes, son: foule, scene(s) { scene = s; gele = false; reveil(); cam.near = s === 'stade' ? .4 : .05; cam.far = s === 'stade' ? 1600 : 60; cam.updateProjectionMatrix(); dernierFoyer = -1; if (s === 'vestiaire') finAction(); }, stade(k) { construireStade(k); }, spot: allerA, entrer() { oeil.p.set(-190, 120, 260); oeil.t.set(0, 0, 0); oeil.ang = .55; }, rejouer, compo: compo3D, finAction, vue(v) { vue = v; if (action) oeil.vit = 9; }, pause(v) { if (action) action.pause = v; }, get temps() { return action ? borne(action.t / (action.T2 + 3.8), 0, 1) : 0; },
   mode(n) { if (n === nuit) return; nuit = n; if (R) lumiere(); if (stade) construireStade(stade.userData.k); }, set surFoyer(f) { surFoyer = f; }, set surTouche(f) { surTouche = f; }, set surFin(f) { surFin = f; },
   toit(v, attente = 0) { toitC = v ? 1 : 0; toitT = attente; }, fermerToit() { toitC = toitU = 0; if (toitG) poserToit(); }, get couvert() { return !!toitG?.children.length; }, get toitOuvert() { return toitC === 1; },
   get infos() { return R.info.render; },
-  _test: { pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; } }
+  _test: { pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; }, angle(a) { const o = portant[round(pos)]; o.libre = a; o.vl = 0; } }
 };

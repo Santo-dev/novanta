@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gantari:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>/* thème : choix enregistré, sinon celui de l'appareil */
 {const R=document.documentElement;let p='auto';try{p=JSON.parse(localStorage.getItem('novanta')||'{}').theme||'auto'}catch{}
 const h=R.dataset.theme;const bande=()=>{const e=screen.height-innerHeight,s=parseFloat(getComputedStyle(document.querySelector('header')).paddingTop)-10;R.classList.toggle('bande',!!navigator.standalone&&innerHeight>innerWidth&&e>20&&e<100&&s>20)};
@@ -22,7 +22,8 @@ addEventListener('resize',bande);addEventListener('pageshow',()=>{for(const t of
 if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)').matches))R.dataset.mode='nuit'}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body data-ecran="vestiaire">
+<body data-ecran="vestiaire" class="ferme">
+<div id="intro" aria-hidden="true"><i class="nappe"></i><i class="fil"></i><div class="marque"><svg class="t1" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path d="M9 27H20V32H9Z"/></g></svg><svg class="t2" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path d="M3 38.500H20V43.500H3Z"/></g></svg><svg class="n9" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M42 5H58C67 5 73 11 73 20V38C73 56 62 67 44 67H25V54.500H43C53 54.500 58 50 59 43C56 45 53 46 49 46H42C31 46 25 40 25 29V22C25 11 31 5 42 5ZM44 17C40.500 17 39 18.500 39 22V29C39 32.500 40.500 34 44 34H54C57.500 34 59 32.500 59 29V22C59 18.500 57.500 17 54 17Z"/></g></svg><svg class="n0" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M97 5H112C123 5 129 11 129 22V50C129 61 123 67 112 67H97C86 67 80 61 80 50V22C80 11 86 5 97 5ZM99 17.500C95.500 17.500 94 19 94 22.500V49.500C94 53 95.500 54.500 99 54.500H110C113.500 54.500 115 53 115 49.500V22.500C115 19 113.500 17.500 110 17.500Z"/></g></svg></div></div>
 <div id="fond" aria-hidden="true"><b id="geant"></b></div>
 <canvas id="scene" aria-label="Vue 3D"></canvas>
 <div id="voile" aria-hidden="true"></div>
@@ -48,6 +49,6 @@ if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)
 <script src="kits.js"></script>
 <script src="stades.js"></script>
 <script src="donnees.js"></script>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>
