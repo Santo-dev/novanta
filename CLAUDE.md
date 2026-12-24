@@ -11,6 +11,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `monde.js` : moteur 3D (Three.js 0.180 chargé par jsdelivr) : maillots, stades, joueurs, buts, étiquettes du onze
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
+- `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
 ## Règles
 - Fluidité avant tout. Jamais de flou au-dessus de la 3D sur téléphone. La 3D se fige pendant le défilement.
@@ -22,7 +23,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
 
 ## À faire
-1. Mettre en ligne et vérifier que le direct ESPN fonctionne (jamais testé hors aperçu).
+1. Vérifier l'affichage d'un match pendant qu'il se joue (le direct ESPN répond sur https://santo-dev.github.io/novanta/).
 2. Tester la fluidité sur un vrai iPhone.
 3. Taille des noms des remplaçants sur le terrain.
 4. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.
