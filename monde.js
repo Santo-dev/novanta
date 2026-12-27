@@ -584,7 +584,7 @@ export function creer(canvas) {
 }
 export const monde = {
   /* En vestiaire, le cadrage glisse vers ses nouvelles marges ; sec = tout de suite */
-  marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, get dos() { return !!portant[round(pos)]?.dos; },
+  marges(h, b, d = 0, g = false, sec = false) { if (h !== hautC || b !== basC || g !== grand) reveil(); hautC = h; basC = b; droite = d; grand = g; if (sec || !bas) { haut = h; bas = b; oeil.dv = 0; } }, maillots: montrerMaillots, etiqueter(f) { for (const o of portant) o.k.etiq = f(o.k.id); reveil(); }, aller(i) { reveil(); gele = false; cible = borne(i, 0, portant.length - 1); }, get foyer() { return round(borne(pos, 0, max(0, portant.length - 1))); }, get dos() { return !!portant[round(pos)]?.dos; },
   /* Ouverture de l'app : la barre reste vide un instant, puis les maillots glissent un à un sur la barre */
   pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .8 + min(i, 6) * .32; }); },
   get yBarre() { return (1 - new V3(0, 0, 0).project(cam).y) / 2 * H; },
