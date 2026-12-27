@@ -57,7 +57,8 @@ function depuisESPN(e, lg) {
     const t = d.ownGoal ? 'O' : d.penaltyKick && d.scoringPlay ? 'P' : d.scoringPlay ? 'G' : d.redCard ? 'R' : d.yellowCard ? 'Y' : null;
     if (t) m.ev.push({ t, mn: d.clock?.displayValue || '', eq: +d.team?.id, j: d.athletesInvolved?.[0]?.shortName || '' });
   }
-  const vieux = parId.get(m.id); if (vieux?.comp) m.comp = vieux.comp; if (vieux?.plus && vieux.etat === 'post') { m.ev = vieux.ev; m.plus = true; }
+  const vieux = parId.get(m.id); if (vieux?.tous) for (const k of ['tous', 'actions', 'carte', 'gens', 'serie']) m[k] = vieux[k];
+  if (vieux?.comp) m.comp = vieux.comp; if (vieux?.plus && vieux.etat === 'post') { m.ev = vieux.ev; m.plus = true; m.lu = vieux.lu; }
   parId.set(m.id, m);
   return m;
 }
@@ -121,9 +122,9 @@ async function chargerBelge() {
 async function completer(m) {
   if (m.lg === 'bel.cup') return;
   if (direct && (m.court || m.fige)) m = depuisESPN(await json(API + m.lg + '/scoreboard/' + m.id), m.lg);
-  if (!direct || (m.plus && m.etat === 'post') || (m.etat === 'pre' && new Date(m.date) - Date.now() > 2 * 36e5)) return;
+  if (!direct || (m.plus && m.lu) || (m.etat === 'pre' && new Date(m.date) - Date.now() > 2 * 36e5)) return;
   const fi = await json(API + m.lg + '/summary?event=' + m.id), k = fi.keyEvents || [];
-  composESPN(m, fi.rosters); if (m.etat === 'pre') return;
+  enrichir(m, fi); m.lu = m.etat === 'post'; composESPN(m, fi.rosters); if (m.etat === 'pre') return;
   const court = p => { const a = p?.athlete; if (!a) return ''; if (a.shortName) return a.shortName; const w = (a.displayName || '').split(' '); return w.length > 1 ? w[0][0] + '. ' + w.slice(1).join(' ') : w[0]; };
   const ev = m.ev.filter(e => !'SM'.includes(e.t)).map(e => ({ ...e }));
   for (const e of k) {

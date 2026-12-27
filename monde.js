@@ -144,11 +144,12 @@ function peindre(c, g, k, bmp) {
   if (k.dosNom) ecrire(k.dosNom.toUpperCase(), 128, `800 40px ${POLICE}`, 10);
   if (k.dosNum) ecrire(k.dosNum, 318, `900 190px ${POLICE}`, 18);
 }
+const cleKit = k => k.id + '|' + k.dosNum + (k.joueur ? k.dosNom : '') + k.tenue[0];
 const TEXT = new Map(), prets = [], envois = [];   // envois : textures à confier à la carte graphique, une par image, pour ne pas saccader quand le maillot entre à l'écran
 function texture(k) {
-  const cle = k.id + '|' + k.dosNum + k.tenue[0]; if (TEXT.has(cle)) return TEXT.get(cle);
+  const cle = cleKit(k); if (TEXT.has(cle)) return TEXT.get(cle);
   const [c, g] = toile(1024, 512), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  peindre(c, g, k); prets.push(Promise.all([logo(k.logo), document.fonts?.load(`900 40px ${POLICE}`).catch(() => {})]).then(([b]) => { peindre(c, g, k, b); t.needsUpdate = true; envois.push(t); reveil(); }));
+  peindre(c, g, k); prets.push(Promise.all([logo(k.logo), document.fonts?.load(`900 40px ${POLICE}`).catch(() => {})]).then(([b]) => { if (t.userData.mort) return; peindre(c, g, k, b); t.needsUpdate = true; envois.push(t); reveil(); }));
   TEXT.set(cle, t); return t;
 }
 const metal = new THREE.MeshStandardMaterial({ color: 0xc3cbd8, metalness: 1, roughness: .24 }), cintreM = new THREE.MeshStandardMaterial({ color: 0x20283c, roughness: .4, metalness: .2 });
@@ -190,8 +191,10 @@ const etiq = (() => {
 })(); SV.add(etiq); let etiqA = 0, etiqV = 0;
 
 function montrerMaillots(liste, m = 'rail', i = 0) {
-  mode = m; portant = liste.map(k => { const c = k.id + '|' + k.dosNum + k.tenue[0]; let o = stock.get(c); if (!o) stock.set(c, o = new Maillot(k)); o.k = k; return o; });
+  mode = m; portant = liste.map(k => { const c = cleKit(k); let o = stock.get(c); if (!o) stock.set(c, o = new Maillot(k)); o.k = k; return o; });
   for (const o of stock.values()) { const la = portant.includes(o); if (la && !o.g.parent) { o.neuf = true; SV.add(o.g); } if (!la && o.g.parent) SV.remove(o.g); }
+  /* Les maillots de joueurs sont nombreux : ceux qu'on ne voit plus rendent leur mémoire */
+  for (const [c, o] of stock) if (o.k.joueur && !portant.includes(o)) { stock.delete(c); const t = o.mat.map; t.userData.mort = true; TEXT.delete(c); const i = envois.indexOf(t); if (i >= 0) envois.splice(i, 1); t.dispose(); o.mat.dispose(); }
   for (const o of portant) o.dos = false; pos = cible = i; vPos = 0; reveil();
 }
 function placer(dt) {
@@ -200,16 +203,16 @@ function placer(dt) {
   const foyer = round(borne(pos, 0, n - 1));
   portant.forEach((o, i) => {
     const d = i - pos; let c;
-    if (mode === 'duel') c = { x: (i ? 1 : -1) * .56, y: 0, z: 0, e: .86, ry: (i ? -1 : 1) * .3, libre: true, tenu: tenu && prise?.o === o };
+    if (mode === 'duel') c = { x: (i ? 1 : -1) * .56, y: 0, z: 0, e: .86, ry: (i ? -1 : 1) * .3 + (o.k.joueur ? PI : 0), libre: true, tenu: tenu && prise?.o === o };
     else {
       const p = doux(abs(d)), F = i === foyer;
       c = { x: d * .4 + sign(d) * p * .46, y: 0, z: -p * .12, e: mel(1, .86, p), ry: 1.22 * p, libre: false, tenu: false };
-      if (!F) o.dos = false; else if (o.dos) c.ry += PI;   // retourné : on lit le nom et la place au dos
+      if (o.k.joueur) c.ry += PI; if (!F) o.dos = false; else if (o.dos) c.ry += PI;   // retourné : on lit le nom et la place au dos
     }
     o.g.visible = abs(c.x) < 1.2 * cadreAspect() + 1.1; o.avancer(c, dt);
   });
   const f = portant[foyer], T = mode === 'rail' && f?.k.etiq; etiq.visible = !!T;
-  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .37 * f.e, -.2, f.z + .27); { const s = doux(cos(f.ry) * 2); etiq.visible = s > .01; etiq.scale.setScalar(max(.01, s)); } etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
+  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + (f.k.joueur ? .5 : .37) * f.e, f.k.joueur ? -.3 : -.2, f.z + .27); { const s = doux(cos(f.ry) * (f.k.joueur ? -2 : 2)); etiq.visible = s > .01; etiq.scale.setScalar(max(.01, s)); } etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
   return foyer;
 }
 const lumV = new THREE.DirectionalLight(0xffffff, 2.1); lumV.position.set(-1.6, 1.6, 3); const lumR = new THREE.DirectionalLight(0x7aa8ff, 1.4); lumR.position.set(2.6, .4, -1.6); SV.add(lumV, lumR, new THREE.HemisphereLight(0xffffff, 0x8896b8, .4));
