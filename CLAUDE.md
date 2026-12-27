@@ -11,6 +11,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `monde.js` : moteur 3D (Three.js 0.180 chargé par jsdelivr) : maillots, stades, joueurs, buts, étiquettes du onze
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
+- `coupes.js` : coupe de Belgique (absente d'ESPN : relevé embarqué, puis TheSportsDB, au plus 30 appels par minute), logos des petits clubs et des compétitions
 - `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
 ## Règles
@@ -23,13 +24,15 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - À chaque mise en ligne, augmenter `?v=` partout (`index.html` et l'import de `monde.js` dans `app.js`) : l'app s'en sert pour se mettre à jour seule.
 - Maillots : une seule surface lisse (`vol` dans `monde.js`), épaules pleines comme portées, une coupe par col (rond, v, polo).
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
+- Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
+- Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27, sans sponsor ni marque.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
 - iPhone, écran d'accueil : barre d'état en `default`. Avec `black-translucent`, iOS laisse en bas une bande où rien ne se dessine. Le style est lu à l'ajout de l'icône.
 
 ## À faire
-1. Vérifier l'affichage d'un match pendant qu'il se joue (le direct ESPN répond sur https://santo-dev.github.io/novanta/).
+1. Vérifier le direct de la coupe de Belgique pendant les quarts (2 au 4 février 2027) : l'offre gratuite de TheSportsDB donne peut-être le score avec retard.
 2. Tester la fluidité sur un vrai iPhone.
 3. Taille des noms des remplaçants sur le terrain.
 4. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.

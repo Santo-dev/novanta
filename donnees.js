@@ -6,10 +6,12 @@ const LIGUES = [
   { k: 'ita.1', n: 'Serie A', src: ['ita.1'], img: 'l-ita1.png' },
   { k: 'bel.1', n: 'Jupiler Pro League', src: ['bel.1'], img: 'l-bel1.png' },
   { k: 'ita.2', n: 'Serie B', src: ['ita.2'], img: 'l-ita2.png' },
-  { k: 'coupes', n: 'Europe et coupes', src: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'ita.coppa_italia', 'ita.super_cup'] }
+  { k: 'ita.cup', n: 'Coupe d’Italie', src: ['ita.coppa_italia', 'ita.super_cup'] },
+  { k: 'bel.cup', n: 'Coupe de Belgique', src: ['bel.cup'] },
+  { k: 'coupes', n: 'Europe', src: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'] }
 ];
-const COMPET = { 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coppa Italia', 'ita.super_cup': 'Supercoppa' };
-const NOMS = Object.assign({}, ...Object.values(TEAMS));
+const COMPET = { 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coupe d’Italie', 'bel.cup': 'Coupe de Belgique', 'ita.super_cup': 'Supercoppa' };
+const NOMS = Object.assign({ 131556: 'À désigner' }, ...Object.values(TEAMS), ...Object.entries(PETITS_CLUBS).map(([id, [n]]) => ({ [9e7 + +id]: n })));
 /* ---------- dates locales ---------- */
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const jour = s => new Date(s + 'T12:00:00');
@@ -65,7 +67,7 @@ async function json(u) {
 }
 async function charger(j, force) {
   if (cache.get(j)?.direct && !force) return;
-  const src = LIGUES.flatMap(l => l.src), res = await Promise.allSettled(src.map(l => json(API + l + '/scoreboard?limit=100&dates=' + j.replaceAll('-', ''))));
+  const src = LIGUES.flatMap(l => l.src).filter(l => l !== 'bel.cup'), res = await Promise.allSettled(src.map(l => json(API + l + '/scoreboard?limit=100&dates=' + j.replaceAll('-', ''))));
   if (res.every(r => r.status === 'rejected')) throw new Error('hors ligne');
   const o = { direct: true };
   res.forEach((r, i) => {
@@ -74,10 +76,50 @@ async function charger(j, force) {
     if (cal?.length && typeof cal[0] === 'string') jours[src[i]] = new Set(cal.map(x => x.slice(0, 10)));
     o[src[i]] = (r.value.events || []).filter(e => iso(new Date(e.date)) === j).map(e => depuisESPN(e, src[i]));
   });
+  o['bel.cup'] = cache.get(j)?.['bel.cup'] || [];
   cache.set(j, o);
+}
+/* Range un match reçu hors de sa journée (mois entier, coupe de Belgique) à la place de l'ancien */
+function ranger(m) {
+  const j = iso(new Date(m.date)); for (const o of cache.values()) if (o[m.lg]) o[m.lg] = o[m.lg].filter(x => x.id !== m.id);
+  if (!cache.has(j)) cache.set(j, {}); (cache.get(j)[m.lg] ??= []).push(m); (jours[m.lg] ??= new Set()).add(j);
+}
+/* Tout un mois d'une compétition en un appel. Un match déjà terminé garde son détail embarqué */
+const moisLus = new Map();
+async function chargerMois(l, mois) {
+  const c = l + mois; if (Date.now() - (moisLus.get(c) || 0) < 6e5) return; moisLus.set(c, Date.now());
+  try { for (const e of (await json(API + l + '/scoreboard?limit=200&dates=' + mois)).events || []) {
+      const v = parId.get(String(e.id)), m = depuisESPN(e, l); if (v?.etat !== 'post' || v.court && !v.ev.length) { ranger(m); continue; }
+      v.brut = m.brut; for (const c of ['h', 'a']) { v[c].tab = m[c].tab; v[c].g = m[c].g; } parId.set(v.id, v);
+    } } catch { moisLus.delete(c); }
+}
+const mois = n => { const d = jour(vrai()); d.setDate(1); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7).replace('-', ''); };
+/* Au démarrage : résultats récents de tous les clubs, puis coupe d'Italie jusqu'à la finale */
+const rattraper = () => Promise.all([...['ita.1', 'bel.1', 'ita.2'].flatMap(l => (jour(vrai()).getDate() < 9 ? [-1, 0] : [0]).map(n => [l, n])), ...[-1, 0, 1, 2, 3, 4, 5].map(n => ['ita.coppa_italia', n])].map(([l, n]) => chargerMois(l, mois(n))));
+/* ---------- coupe de Belgique : TheSportsDB, peu d'appels permis par minute ---------- */
+const SDB = 'https://www.thesportsdb.com/api/v1/json/123/';
+function depuisSDB(e) {
+  if (+e.idLeague !== 5831) return;
+  const s = e.strStatus || '', v = parId.get('b' + e.idEvent), etat = /^(FT|AET|PEN|AWD|WO)$/.test(s) ? 'post' : /^(PST|CANC|ABD)$/.test(s) ? 'post' : /^(1H|HT|2H|ET|BT|P|LIVE|INT|SUSP)$/.test(s) ? 'in' : 'pre';
+  /* Avant le match, ses heures sont souvent provisoires : celles relevées priment */
+  if (v?.etat === 'post' || v && etat === 'pre') return;
+  const cote = (id, n, b, x) => { const i = CLUBS_BE[id] || 9e7 + +id; if (!NOMS[i]) { NOMS[i] = n; if (b) LOGOS[i] = b + '/small'; } return { id: i, s: +(x ?? 0) }; };
+  const m = { id: 'b' + e.idEvent, lg: 'bel.cup', date: v?.date || e.strTimestamp + 'Z', etat, stade: e.strVenue || v?.stade, h: cote(e.idHomeTeam, e.strHomeTeam, e.strHomeTeamBadge, e.intHomeScore), a: cote(e.idAwayTeam, e.strAwayTeam, e.strAwayTeamBadge, e.intAwayScore), st: null, ev: [],
+    flou: !v && etat === 'pre', sans: etat === 'in' && e.intHomeScore == null, hor: /^\d+$/.test(e.strProgress || '') ? e.strProgress + "'" : '',
+    brut: s === 'HT' ? 'STATUS_HALFTIME' : s === 'PEN' ? 'STATUS_FINAL_PEN' : s === 'AET' ? 'STATUS_FINAL_AET' : s === 'PST' ? 'STATUS_POSTPONED' : /CANC|ABD/.test(s) ? 'STATUS_CANCELED' : '' };
+  parId.set(m.id, m); ranger(m);
+}
+const lusBE = new Map();
+async function lireSDB(u, delai) { if (Date.now() - (lusBE.get(u) || 0) < delai) return; lusBE.set(u, Date.now()); try { for (const e of (await json(SDB + u)).events || []) depuisSDB(e); } catch {} }
+async function chargerBelge() {
+  const M = [...cache.values()].flatMap(o => o['bel.cup'] || []), av = M.filter(m => m.etat !== 'post' && new Date(m.date) < Date.now());
+  for (const m of av) await lireSDB('lookupevent.php?id=' + m.id.slice(1), 55e3);
+  if (vrai() > '2027-02-04') for (const j of DEMIS_BE) if (j >= vrai() && !M.some(m => iso(new Date(m.date)) === j)) await lireSDB('eventsday.php?l=5831&d=' + j, 36e5);
+  if (vrai() > '2027-04-22') await lireSDB('eventsnextleague.php?id=5831', 36e5);
 }
 /* Remplacements, passeurs et penalties manqués : fiche détaillée du match */
 async function completer(m) {
+  if (m.lg === 'bel.cup') return;
   if (direct && (m.court || m.fige)) m = depuisESPN(await json(API + m.lg + '/scoreboard/' + m.id), m.lg);
   if (!direct || (m.plus && m.etat === 'post') || (m.etat === 'pre' && new Date(m.date) - Date.now() > 2 * 36e5)) return;
   const fi = await json(API + m.lg + '/summary?event=' + m.id), k = fi.keyEvents || [];
@@ -104,8 +146,10 @@ const nom = c => NOMS[c.id] || c.n || '?';
 const nuit = () => document.documentElement.dataset.mode === 'nuit';
 const fichier = id => (nuit() && LOGOS['n' + id]) || LOGOS[id] || `https://a.espncdn.com/i/teamlogos/soccer/500${nuit() ? '-dark' : ''}/${+id}.png`;
 const img = c => `<img class="lg" src="${fichier(c.id)}" data-id="${+c.id}" data-n="${esc(nom(c).slice(0, 2).toUpperCase())}" alt="">`;
-const changerLogos = () => document.querySelectorAll('img[data-id]').forEach(i => { i.src = fichier(i.dataset.id); });
+const changerLogos = () => document.querySelectorAll('img[data-id]').forEach(i => { i.src = fichier(i.dataset.id); }) || document.querySelectorAll('img[data-lc]').forEach(i => { i.src = LOGOS_COMP[i.dataset.lc][+nuit()]; });
+const logoComp = k => LOGOS_COMP[k] ? `<img class="lc" src="${LOGOS_COMP[k][+nuit()]}" data-lc="${k}" alt="">` : '';
 addEventListener('error', e => {
+  if (e.target.dataset?.lc) return e.target.remove();
   const i = e.target; if (i.tagName !== 'IMG' || !i.dataset.id) return;
   const base = `https://a.espncdn.com/i/teamlogos/soccer/500/${i.dataset.id}.png`;
   if (i.src !== base) i.src = base;
@@ -114,14 +158,15 @@ addEventListener('error', e => {
 
 const buts = m => m.ev.filter(e => 'GPO'.includes(e.t));
 const statut = m => m.etat === 'pre' ? '' : m.etat === 'in' ? (m.brut === 'STATUS_HALFTIME' ? 'Mi-temps' : esc(m.hor || 'En cours')) : m.brut && /POSTPONED/.test(m.brut) ? 'Reporté' : m.brut && /CANCEL|ABANDON/.test(m.brut) ? 'Annulé' : m.brut && /PEN/.test(m.brut) ? (m.h.tab != null ? `t.a.b. ${m.h.tab}-${m.a.tab}` : 'Tirs au but') : m.brut && /AET|EXTRA/.test(m.brut) ? 'Après prol.' : 'Terminé';
-const score = m => m.etat === 'pre' ? (m.flou ? '?' : heure(m).replace(':', ' h ')) : `${m.h.s}<i>–</i>${m.a.s}`;
+const score = m => m.etat === 'pre' ? (m.flou ? '?' : heure(m).replace(':', ' h ')) : m.sans ? '–' : `${m.h.s}<i>–</i>${m.a.s}`;
+const scoreCourt = m => m.sans ? '–' : `${m.h.s}-${m.a.s}`;
 /* ---------- mes équipes ---------- */
 const parcours = new Map();       // id d'équipe → [matchs passés et à venir]
 function lireParcours() {
-  for (const l of PARCOURS.trim().split('\n')) {
+  for (const l of (PARCOURS.trim() + '\n' + COUPE_BE.trim()).split('\n')) {
     const c = l.split('|');
     let m = parId.get(c[0]);
-    if (!m) { m = { id: c[0], lg: c[1], date: c[2], etat: c[3], stade: c[4], h: { id: +c[5], s: +c[6], n: c[10] }, a: { id: +c[7], s: +c[8], n: c[11] }, st: null, ev: [], fige: true, court: true, flou: c[9]?.[0] === 'H', brut: c[9]?.[0] === 'P' ? 'STATUS_FINAL_PEN' : '' };
+    if (!m) { m = { id: c[0], lg: c[1], date: c[2], etat: c[3], stade: c[4], h: { id: +c[5], s: +c[6], n: c[10] }, a: { id: +c[7], s: +c[8], n: c[11] }, st: null, ev: [], fige: true, court: true, flou: c[9]?.[0] === 'H', brut: { P: 'STATUS_FINAL_PEN', A: 'STATUS_FINAL_AET' }[c[9]?.[0]] || '' };
       if (c[9]?.[0] === 'P') { [m.h.tab, m.a.tab] = c[9].slice(1).split('-').map(Number); m.h.g = m.h.tab > m.a.tab; m.a.g = !m.h.g; }
       parId.set(m.id, m); const j = iso(new Date(m.date)); if (!cache.has(j)) cache.set(j, {}); (cache.get(j)[m.lg] ??= []).push(m); (jours[m.lg] ??= new Set()).add(j); }
     for (const e of [m.h.id, m.a.id]) (parcours.get(e) || parcours.set(e, []).get(e)).push(m);
@@ -183,10 +228,10 @@ function lireDetails() {
 /* Tous les matchs connus d'une équipe : son parcours, complété par les journées déjà chargées */
 function matchsEquipe(id) {
   const r = new Map((parcours.get(id) || []).map(m => [m.id, parId.get(m.id) || m]));
-  for (const o of cache.values()) for (const [k, l] of Object.entries(o)) if (k.includes('.')) for (const m of l) if (m.h.id === id || m.a.id === id) r.set(m.id, m);
+  for (const o of cache.values()) for (const [k, l] of Object.entries(o)) if (k.includes('.')) for (const m of l) if (m.h.id === id || m.a.id === id) r.set(m.id, parId.get(m.id) || m);
   return [...r.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
-const fini = m => m.etat === 'post' || (m.etat === 'pre' && !direct && Date.now() - new Date(m.date) > 3 * 36e5);
+const fini = m => m.etat === 'post' || (m.etat === 'pre' && Date.now() - new Date(m.date) > 3 * 36e5);
 const passes = id => matchsEquipe(id).filter(m => m.etat === 'post').reverse();
 const avenir = id => matchsEquipe(id).filter(m => !fini(m));
 const ecart = m => Math.round((jour(iso(new Date(m.date))) - jour(vrai())) / 864e5);
@@ -202,16 +247,29 @@ function resultat(m, id) {
 }
 /* Favoris rangés par date du prochain match, le plus proche d'abord */
 const ordre = () => LIGUES.slice(0, 3).map(l => [l, avenir(prefs[l.k])[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([l]) => l);
-const COURT = { 131235: 'RAAL', 119: 'Verona' };
+const COURT = { 131235: 'RAAL', 119: 'Verona', 90154891: 'Rochefort' };
 /* Couleur du club, sauf si elle est trop blanche ou trop noire pour teinter un fond */
 const teinte = id => { const [a, b] = tenue(id), ok = h => { const l = rvb(h)[0] * .3 + rvb(h)[1] * .59 + rvb(h)[2] * .11; const [r, v, bl] = rvb(h); return l > 40 && l < 238 && !(r > 170 && v > 140 && bl < 130); }; return ok(a) ? a : ok(b) ? b : '4f7fd6'; };
 function matchsDe(l) {
   const o = cache.get(sel) || {}; let r = l.src.flatMap(s => o[s] || []);
-  if (l.k === 'coupes' && !prefs.europe) r = r.filter(m => m.lg === 'ita.super_cup' || favIds().some(i => i === m.h.id || i === m.a.id));
+  if (l.k === 'coupes' && !prefs.europe && filtre !== 'coupes') r = r.filter(m => favIds().some(i => i === m.h.id || i === m.a.id));
   const f = favIds(), p = m => (f.includes(m.h.id) || f.includes(m.a.id) ? 0 : 1);
-  return r.sort((a, b) => p(a) - p(b) || a.date.localeCompare(b.date));
+  return r.sort((a, b) => (b.etat === 'in') - (a.etat === 'in') || p(a) - p(b) || a.date.localeCompare(b.date));
 }
 const aMatch = j => LIGUES.some(l => (filtre === 'tout' || filtre === l.k) && l.src.some(s => jours[s]?.has(j)));
+/* ---------- coupes nationales, tour par tour ---------- */
+/* Fin de chaque tour (calendrier ESPN et Pro League 2026-27) */
+const TOURS = { 'ita.coppa_italia': [['2026-08-10', 'Tour préliminaire'], ['2026-08-18', 'Premier tour'], ['2026-10-31', 'Deuxième tour'], ['2027-01-31', 'Huitièmes de finale'], ['2027-02-12', 'Quarts de finale'], ['2027-04-23', 'Demi-finales'], ['9', 'Finale']], 'bel.cup': [['2026-10-10', 'Tours préliminaires'], ['2026-10-31', 'Seizièmes de finale'], ['2026-12-31', 'Huitièmes de finale'], ['2027-02-12', 'Quarts de finale'], ['2027-04-30', 'Demi-finales'], ['9', 'Finale']] };
+const tour = m => TOURS[m.lg]?.find(t => m.date.slice(0, 10) <= t[0])?.[1] || COMPET[m.lg];
+const estCoupe = k => k === 'ita.cup' || k === 'bel.cup';
+/* Les tours en cours ou à venir d'abord, puis les tours joués, du plus récent au plus ancien */
+function toursDe(k) {
+  const src = LIGUES.find(l => l.k === k).src, T = new Map();
+  for (const m of new Map([...cache.values()].flatMap(o => src.flatMap(s => o[s] || [])).map(m => [m.id, parId.get(m.id) || m])).values()) (T.get(tour(m)) || T.set(tour(m), []).get(tour(m))).push(m);
+  const R = [...T].map(([n, M]) => { const t = M.map(m => m.date).sort(); return { n, lg: M[0].lg, M: M.sort((a, b) => (b.etat === 'in') - (a.etat === 'in') || fini(a) - fini(b) || (fini(a) ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))), d: t[0], ouvert: M.some(m => !fini(m)) }; });
+  return R.sort((a, b) => b.ouvert - a.ouvert || (a.ouvert ? a.d.localeCompare(b.d) : b.d.localeCompare(a.d)));
+}
+const enDirect = () => [...new Map([vrai(), plus(vrai(), -1)].flatMap(j => Object.entries(cache.get(j) || {}).filter(([k]) => k.includes('.')).flatMap(([, l]) => l)).filter(m => m.etat === 'in').map(m => [m.id, m])).values()];
 /* En direct : matchs passés et à venir de chaque favori */
 async function completerFavs() {
   await Promise.allSettled(favIds().map(async id => {
