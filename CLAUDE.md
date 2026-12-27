@@ -4,13 +4,14 @@ App de résultats de foot de Santo, pensée d'abord pour iPhone. Équipes : AC M
 
 ## Démarrer
 Page statique, sans étape de construction. `python3 -m http.server` à la racine, puis ouvrir la page.
-Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exemple.json` (Chrome attendu dans `/usr/bin/google-chrome`). L'adresse `#test` expose `window.novanta`.
+Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exemple.json` (Chrome attendu dans `/usr/bin/google-chrome`). Avec `FAUX=1`, ESPN est imité (chiffres inventés, pour les tests seulement). L'adresse `#test` expose `window.novanta`.
 
 ## Fichiers
 - `app.js` : écrans, navigation, défilement. `style.css` : style
 - `monde.js` : moteur 3D (Three.js 0.180 chargé par jsdelivr) : maillots, stades, joueurs, buts, étiquettes du onze
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
+- `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
 - `coupes.js` : coupe de Belgique (absente d'ESPN : relevé embarqué, puis TheSportsDB, au plus 30 appels par minute), logos des petits clubs et des compétitions
 - `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
@@ -26,6 +27,8 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
+- Ce que l'app calcule elle-même (« Qui domine ? », « En vue ») est signalé à l'écran. ESPN ne donne tirs situés, duels, ballons touchés et xG qu'en Serie A, coupe d'Italie et Europe : ailleurs, le bloc disparaît, il n'est jamais rempli de zéros.
+- Joueurs : effectifs gardés six heures sur l'appareil. Le maillot est montré de dos. Les maillots de joueurs hors écran rendent leur mémoire (`montrerMaillots`).
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27, sans sponsor ni marque.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
