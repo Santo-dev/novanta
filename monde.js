@@ -212,7 +212,7 @@ function placer(dt) {
     o.g.visible = abs(c.x) < 1.2 * cadreAspect() + 1.1; o.avancer(c, dt);
   });
   const f = portant[foyer], T = mode === 'rail' && f?.k.etiq; etiq.visible = !!T;
-  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + .37 * f.e, -.2, f.z + .27); { const s = doux(cos(f.ry) * 2); etiq.visible = s > .01; etiq.scale.setScalar(max(.01, s)); } etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
+  if (T) { etiq.userData.ecrire(...T); etiqV += (-60 * etiqA - 3 * etiqV - f.va * 3) * dt; etiqA += etiqV * dt; etiq.position.set(f.x + (f.k.joueur ? .5 : .37) * f.e, f.k.joueur ? -.3 : -.2, f.z + .27); { const s = doux(cos(f.ry) * (f.k.joueur ? -2 : 2)); etiq.visible = s > .01; etiq.scale.setScalar(max(.01, s)); } etiq.rotation.set(0, .12 + etiqA * .5, -.06 + etiqA); }
   return foyer;
 }
 const lumV = new THREE.DirectionalLight(0xffffff, 2.1); lumV.position.set(-1.6, 1.6, 3); const lumR = new THREE.DirectionalLight(0x7aa8ff, 1.4); lumR.position.set(2.6, .4, -1.6); SV.add(lumV, lumR, new THREE.HemisphereLight(0xffffff, 0x8896b8, .4));

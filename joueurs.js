@@ -79,13 +79,13 @@ function enBref(m, court) {
   if (fin && G.length && G.length === m.h.s + m.a.s) {
     let x = 0, y = 0, pire = 0, mieux = 0; for (const g of G) { g.eq === m.h.id ? x++ : y++; pire = Math.min(pire, x - y); mieux = Math.max(mieux, x - y); } const d = x - y, l = G.at(-1), av = d - (l.eq === m.h.id ? 1 : -1);
     if (rang(l) >= 80 && Math.sign(av) !== Math.sign(d)) F.push([l.mn, `${l.j || 'Le dernier but'} ${d ? 'fait basculer' : 'arrache'} le match`]);
-    if (d >= 0 && pire < 0 || d <= 0 && mieux > 0) { const e = d > 0 || !d && pire < 0 && -pire >= mieux ? H : A, r = e === H ? -pire : mieux; if (r) F.push([`-${r}`, d ? `${e} était mené et l’emporte` : `${e} était mené et revient au score`]); }
+    if (d >= 0 && pire < 0 || d <= 0 && mieux > 0) { const e = d > 0 || !d && pire < 0 && -pire >= mieux ? H : A, r = e === H ? -pire : mieux; if (r) F.push([s1(r, 'but'), d ? `de retard, et ${e} l’emporte quand même` : `de retard, remonté par ${e}`]); }
   }
   if (h && a) {
     const T = [[H, h, m.h.s], [A, a, m.a.s]], ef = T.filter(t => t[1].totalShots >= 12 && t[2] === 0)[0] || T.filter(t => t[2] >= 2 && t[1].totalShots / t[2] <= 5).sort((p, q) => p[1].totalShots / p[2] - q[1].totalShots / q[2])[0];
     if (ef) F.push([ef[1].totalShots, `tirs pour ${ef[0]}, ${ef[2] ? ef[2] + ' buts' : 'aucun but'}`]);
     const po = h.possessionPct >= a.possessionPct ? [H, h.possessionPct, m.h.s - m.a.s] : [A, a.possessionPct, m.a.s - m.h.s]; if (po[1] >= 57) F.push([Math.round(po[1]) + ' %', `du ballon pour ${po[0]}${fin && po[2] <= 0 ? ', sans gagner' : ''}`]);
-    const pp = T.map(t => [t[0], t[1].accuratePasses / t[1].totalPasses * 100]).filter(t => t[1] > 0).sort((p, q) => q[1] - p[1])[0]; if (pp?.[1] >= 80) F.push([Math.round(pp[1]) + ' %', `de passes réussies pour ${pp[0]}`]);
+    const pp = T.map(t => [t[0], t[1].accuratePasses / t[1].totalPasses * 100]).filter(t => t[1] > 0).sort((p, q) => q[1] - p[1])[0]; if (pp?.[1] >= 80 && Math.abs(h.accuratePasses / h.totalPasses - a.accuratePasses / a.totalPasses) >= .04) F.push([Math.round(pp[1]) + ' %', `de passes réussies pour ${pp[0]}`]);
   }
   const gk = (m.gens || []).filter(p => p.s.arr >= 4).sort((p, q) => q.s.arr - p.s.arr)[0]; if (gk) F.push([gk.s.arr, `arrêts de ${gk.n}`]);
   if (m.serie?.length) { let v = 0, n = 0, p = 0; for (const s of m.serie) { const d = (s.hs - s.as) * (s.h === m.h.id ? 1 : -1); d > 0 ? v++ : d < 0 ? p++ : n++; } F.push([`${v}-${n}-${p}`, `victoires, nuls, défaites de ${H} lors des ${m.serie.length} derniers duels`]); }

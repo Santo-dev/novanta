@@ -255,7 +255,7 @@ const ECRANS = {
   question(neuf) {
     const { club: id, q } = ici, c = court({ id }); if (neuf) { monde.scene('vestiaire'); monde.maillots([kit(id)], 'rail', 0); } teinter(id, ''); $('titre').innerHTML = `${esc(c)}<small>Pose ta question</small>`;
     const r = ici.pret ? repondre(id, q, c) : { t: '…', h: '', n: 'L’app relit tous les matchs de la saison.' };
-    C.innerHTML = `<p class="qn">${QUESTIONS[q]}</p><h2 class="rep" aria-live="polite">${esc(r.t)}</h2>${r.L ? `<ul class="lj">${r.L.map((j, i) => ligneJ(j, j.s.but + j.s.pas, `${s1(j.s.but, 'but')}, ${s1(j.s.pas, 'passe déc.', 'passes déc.')}`, i + 1)).join('')}</ul>` : r.h}<p class="note">${r.n}</p><div class="qs v">${questionsDe(id).filter(([k]) => k !== q).map(([k, t]) => `<button data-q="${k}" data-qc="${id}"><b>${t}</b></button>`).join('')}</div>`;
+    C.innerHTML = `<p class="qn">${QUESTIONS[q]}</p><h2 class="rep" aria-live="polite">${esc(r.t)}</h2>${r.L ? `<ul class="lj">${r.L.map((j, i) => ligneJ(j, j.s.but + j.s.pas, [j.s.but && s1(j.s.but, 'but'), j.s.pas && s1(j.s.pas, 'passe déc.', 'passes déc.')].filter(Boolean).join(', '), i + 1)).join('')}</ul>` : r.h}<p class="note">${r.n}</p><div class="qs v">${questionsDe(id).filter(([k]) => k !== q).map(([k, t]) => `<button data-q="${k}" data-qc="${id}"><b>${t}</b></button>`).join('')}</div>`;
   },
   match(neuf) { const m = parId.get(ici.m); if (neuf) duel3D(m); teinter(m.h.id, ''); $('titre').innerHTML = `${COMPET[m.lg]}<small>${dlong(m)}</small>`; C.innerHTML = fiche(m); },
   classement(neuf) {
