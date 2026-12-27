@@ -142,7 +142,7 @@ const rang = e => e.t === 'S' && e.mn === "45'" ? 45.6 : minute(e.mn);
 const minute = s => { const [a, b] = String(s).replaceAll("'", '').split('+'); return +a + (+b || 0) / 100; };
 const vrai = () => iso(new Date());
 let sel = vrai(), filtre = 'tout', dernierMaj = null;
-const nom = c => NOMS[c.id] || c.n || '?';
+const nom = c => NOMS[c.id] || (/^TBD/.test(c.n || '') ? 'À désigner' : c.n) || '?';
 const nuit = () => document.documentElement.dataset.mode === 'nuit';
 const fichier = id => (nuit() && LOGOS['n' + id]) || LOGOS[id] || `https://a.espncdn.com/i/teamlogos/soccer/500${nuit() ? '-dark' : ''}/${+id}.png`;
 const img = c => `<img class="lg" src="${fichier(c.id)}" data-id="${+c.id}" data-n="${esc(nom(c).slice(0, 2).toUpperCase())}" alt="">`;
