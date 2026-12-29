@@ -6,11 +6,20 @@ const LIGUES = [
   { k: 'ita.1', n: 'Serie A', src: ['ita.1'], img: 'l-ita1.png' },
   { k: 'bel.1', n: 'Jupiler Pro League', src: ['bel.1'], img: 'l-bel1.png' },
   { k: 'ita.2', n: 'Serie B', src: ['ita.2'], img: 'l-ita2.png' },
+  { k: 'eng.1', n: 'Premier League', src: ['eng.1'] },
+  { k: 'esp.1', n: 'Liga', src: ['esp.1'] },
+  { k: 'ger.1', n: 'Bundesliga', src: ['ger.1'] },
+  { k: 'fra.1', n: 'Ligue 1', src: ['fra.1'] },
+  { k: 'por.1', n: 'Liga Portugal', src: ['por.1'] },
+  { k: 'ned.1', n: 'Eredivisie', src: ['ned.1'] },
+  { k: 'fra.2', n: 'Ligue 2', src: ['fra.2'] },
   { k: 'ita.cup', n: 'Coupe d’Italie', src: ['ita.coppa_italia', 'ita.super_cup'] },
   { k: 'bel.cup', n: 'Coupe de Belgique', src: ['bel.cup'] },
   { k: 'coupes', n: 'Europe', src: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'] }
 ];
-const COMPET = { 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coupe d’Italie', 'bel.cup': 'Coupe de Belgique', 'ita.super_cup': 'Supercoppa' };
+/* Les trois premiers ont une équipe favorite ; les autres championnats (europe.js) se chargent quand on les ouvre */
+const FAVS = LIGUES.slice(0, 3), CHAMPS = LIGUES.filter(l => TEAMS[l.k]);
+const COMPET = { ...Object.fromEntries(CHAMPS.map(l => [l.k, l.n])), 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coupe d’Italie', 'bel.cup': 'Coupe de Belgique', 'ita.super_cup': 'Supercoppa' };
 const NOMS = Object.assign({ 131556: 'À désigner' }, ...Object.values(TEAMS), ...Object.entries(PETITS_CLUBS).map(([id, [n]]) => ({ [9e7 + +id]: n })));
 /* ---------- dates locales ---------- */
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -68,9 +77,11 @@ async function json(u) {
 }
 async function charger(j, force) {
   if (cache.get(j)?.direct && !force) return;
-  const src = LIGUES.flatMap(l => l.src).filter(l => l !== 'bel.cup'), res = await Promise.allSettled(src.map(l => json(API + l + '/scoreboard?limit=100&dates=' + j.replaceAll('-', ''))));
+  /* Rafraîchissement : seulement les compétitions qui jouent ce jour-là, et toutes les dix minutes l'ensemble */
+  const vu = cache.get(j), leger = vu?.direct && !vu.partiel && Date.now() - vu.plein < 6e5;
+  const src = LIGUES.flatMap(l => l.src).filter(l => l !== 'bel.cup' && !(leger && !vu[l]?.length)); if (!src.length) return; const res = await Promise.allSettled(src.map(l => json(API + l + '/scoreboard?limit=100&dates=' + j.replaceAll('-', ''))));
   if (res.every(r => r.status === 'rejected')) throw new Error('hors ligne');
-  const o = { direct: true };
+  const o = leger ? { ...vu } : { direct: true, plein: Date.now() };
   res.forEach((r, i) => {
     if (r.status === 'rejected') { o[src[i]] = cache.get(j)?.[src[i]] || []; o.partiel = true; return; }
     const cal = r.value.leagues?.[0]?.calendar;
@@ -184,12 +195,19 @@ async function chargerClassement(l) {
   if (!g.length) return;
   tables[l] = Object.assign(g.map(e => { const s = n => +(e.stats?.find(x => x.name === n)?.value ?? 0); return { rg: s('rank'), id: +e.team.id, n: e.team.shortDisplayName || e.team.displayName, j: s('gamesPlayed'), v: s('wins'), nu: s('ties'), d: s('losses'), bp: s('pointsFor'), bc: s('pointsAgainst'), pts: s('points'), z: e.note?.description || '' }; }).sort((a, b) => a.rg - b.rg), { quand: Date.now() });
 }
-const ligueDe = id => LIGUES.slice(0, 3).find(l => TEAMS[l.k][id])?.k;
+const ligueDe = id => CHAMPS.find(l => TEAMS[l.k][id])?.k;
 const place = id => tables[ligueDe(id)]?.find(x => x.id === id);
 const rangDe = id => { const p = place(id); return p ? (p.rg === 1 ? '1er' : p.rg + 'e') : ''; };
 /* Zones : libellé français et couleur */
-const ZONES = [[/^championship playoffs/i, 'Play-offs champion', '#2f6bff'], [/^european playoffs/i, 'Play-offs Europe', '#7b74e8'], [/^relegation playoff/i, 'Play-out', '#d8783a'], [/^promotion playoff/i, 'Play-offs de promotion', '#7b74e8'], [/^promotion/i, 'Montée en Serie A', '#0c9b6c'], [/^relegat/i, 'Relégation', '#d2405a'], [/^champions league/i, 'Champions League', '#2f6bff'], [/^europa league/i, 'Europa League', '#0c9b6c'], [/^conference/i, 'Conference League', '#7b74e8'], [/round of 16/i, 'Huitièmes', '#2f6bff'], [/unseeded/i, 'Barrages, non tête de série', '#7b74e8'], [/seeded/i, 'Barrages, tête de série', '#0c9b6c'], [/eliminated/i, 'Éliminé', '#d2405a']];
+const ZONES = [[/^championship playoffs/i, 'Play-offs champion', '#2f6bff'], [/^european playoffs/i, 'Play-offs Europe', '#7b74e8'], [/^relegation playoff/i, 'Play-out', '#d8783a'], [/^promotion playoff/i, 'Play-offs de promotion', '#7b74e8'], [/^promotion/i, 'Montée', '#0c9b6c'], [/^relegat/i, 'Relégation', '#d2405a'], [/^champions league qual/i, 'Qualif. Champions League', '#7aa2ff'], [/^champions league/i, 'Champions League', '#2f6bff'], [/^europa league qual/i, 'Qualif. Europa League', '#5fc4a0'], [/^europa league/i, 'Europa League', '#0c9b6c'], [/^conference league qual/i, 'Qualif. Conference League', '#7b74e8'], [/^conference/i, 'Conference League', '#7b74e8'], [/round of 16/i, 'Huitièmes', '#2f6bff'], [/unseeded/i, 'Barrages, non tête de série', '#7b74e8'], [/seeded/i, 'Barrages, tête de série', '#0c9b6c'], [/eliminated/i, 'Éliminé', '#d2405a']];
 const zone = d => ZONES.find(z => z[0].test(d || ''));
+/* Championnat sans favori : classement et matchs du mois passé, de ce mois et du suivant, à l'ouverture */
+const suivis = new Map();         // ligue → [heure, chargé]
+async function suivre(l) {
+  if (!direct || !CHAMPS.some(x => x.k === l) || Date.now() - (suivis.get(l)?.[0] || 0) < 3e5) return false;
+  suivis.set(l, [Date.now(), suivis.get(l)?.[1]]);
+  await Promise.allSettled([chargerClassement(l), ...[-1, 0, 1].map(n => chargerMois(l, mois(n)))]); suivis.get(l)[1] = true; return true;
+}
 /* ---------- compositions ---------- */
 function lireCompos() {
   let e;
@@ -247,7 +265,7 @@ function resultat(m, id) {
   return p.s > c.s || p.g ? 'V' : p.s < c.s || c.g ? 'D' : 'N';
 }
 /* Favoris rangés par date du prochain match, le plus proche d'abord */
-const ordre = () => LIGUES.slice(0, 3).map(l => [l, avenir(prefs[l.k])[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([l]) => l);
+const ordre = () => FAVS.map(l => [l, avenir(prefs[l.k])[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([l]) => l);
 const COURT = { 131235: 'RAAL', 119: 'Verona', 90154891: 'Rochefort' };
 /* Couleur du club, sauf si elle est trop blanche ou trop noire pour teinter un fond */
 const teinte = id => { const [a, b] = tenue(id), ok = h => { const l = rvb(h)[0] * .3 + rvb(h)[1] * .59 + rvb(h)[2] * .11; const [r, v, bl] = rvb(h); return l > 40 && l < 238 && !(r > 170 && v > 140 && bl < 130); }; return ok(a) ? a : ok(b) ? b : '4f7fd6'; };
