@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=13';
+import { creer, monde } from './monde.js?v=14';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -156,6 +156,12 @@ function recit(e) {
   const t = e.tir, g = t && ({ T: 'de la tête', G: 'du gauche', D: 'du droit' }[t[3][0]] || ''), d = t && Math.round(Math.hypot((1 - t[0] / 100) * 105, (t[1] - 50) / 100 * 68));
   return [t ? maj1(`${g ? g + ', ' : ''}à ${d} m du but`) : '', e.x ? (t ? 'passe de ' : 'Passe de ') + e.x : ''].filter(Boolean).join(', ') || 'But';
 }
+/* Les buts d'un club : le calendrier d'ESPN arrive sans buteurs, on complète les derniers matchs sans perdre le but affiché */
+async function tousSesButs(id) {
+  if (!direct) return; await Promise.allSettled(passes(id).slice(0, 12).map(m => completer(m))); if (ici.e !== 'buts' || ici.club !== id) return;
+  const [m, e] = vuBut || [], i = listeButs().findIndex(([n, x]) => m && n.id === m.id && x.mn === e.mn && x.j === e.j); if (i >= 0) { ici.i = i; dessiner(); }
+}
+let vuBut = null;
 /* Ce qui est vrai et ce qui est illustré, dit clairement */
 function sourceBut(e) {
   const n = e.jeu?.length, L = n ? [...e.jeu.map(x => x.nom), e.buteur.nom].filter((x, i, A) => x && x !== A[i - 1]) : [];
@@ -163,7 +169,7 @@ function sourceBut(e) {
 }
 let demande = 0;
 async function lancerBut() {
-  const L = listeButs(), [m, e] = L[ici.i], n = ++demande;
+  const L = listeButs(), [m, e] = L[ici.i], n = ++demande; vuBut = [m, e];
   /* Les vraies passes d'abord : on leur laisse un instant pour arriver, puis on joue ce qu'on a */
   if (!e.jeu) {
     monde.stade(kit(m.h.id, {}, m.h.n)); monde.scene('stade'); monde.fermerToit(); monde.finAction(); const p = suiteDuBut(m, e);
@@ -347,7 +353,7 @@ document.addEventListener('click', e => {
   else if ('stadem' in d) aller({ e: 'stade', m: ici.m });
   else if (d.tl) { const u = C.querySelector('.tl'); u.dataset.f = d.tl; C.querySelectorAll('[data-tl]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
   else if ('compo' in d) aller({ e: 'compo', m: ici.m });
-  else if (d.bclub) aller({ e: 'buts', club: +d.bclub, i: 0 });
+  else if (d.bclub) { aller({ e: 'buts', club: +d.bclub, i: 0 }); tousSesButs(+d.bclub); }
   else if (d.but) aller({ e: 'buts', m: ici.m, i: +d.but });
   else if (d.pas) { ici.i += +d.pas; dessiner(true); }
   else if ('rejouer' in d) lancerBut();
