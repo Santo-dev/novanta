@@ -128,6 +128,8 @@ function peindre(c, g, k, bmp) {
     if (K.m === 'x' && !D) { const e = K.fin ? 5 : 74, y = K.fin ? 236 : 176; if (K.fin) { for (const o of [-26, 26]) { g.fillRect(L / 2 + o - 2, 60, 4, H); g.fillRect(0, y + o - 2, L, 4); } } else { g.fillRect(L / 2 - e / 2, 0, e, H); g.fillRect(0, y, L, e); g.fillStyle = h(K.p); g.fillRect(L / 2 - e / 2 - 5, 0, 3, H); g.fillRect(L / 2 + e / 2 + 2, 0, 3, H); g.fillRect(0, y - 5, L, 3); g.fillRect(0, y + e + 2, L, 3); } }
     if (K.m === 'd' && !D) { g.beginPath(); g.moveTo(0, 520); g.lineTo(L, 215); g.lineTo(L, 520); g.fill(); }
     if (K.m === 'z') { g.lineWidth = K.n < 9 ? 400 / K.n / 2 : 5; g.lineJoin = 'miter'; g.globalAlpha = K.n < 9 ? 1 : .75; for (let i = 0; i <= K.n; i++) { g.beginPath(); for (let j = 0; j <= 14; j++) g.lineTo(x0 + i * 400 / K.n + (j % 2 ? 1 : -1) * 200 / K.n * .45, j * 40 - 20); g.stroke(); } g.globalAlpha = 1; }
+    if (K.m === 'c') for (let i = 1; i < K.n * 2; i += 2) g.fillRect(0, i * H / K.n / 2, L, H / K.n / 2);
+    if (K.m === 'e' && !D) { g.beginPath(); g.moveTo(0, 90); g.lineTo(0, 170); g.lineTo(L, 440); g.lineTo(L, 360); g.fill(); }
     if (K.m === 'g') { const d = g.createLinearGradient(0, 180, 0, H); d.addColorStop(0, h(K.b) + '00'); d.addColorStop(1, h(K.b)); g.fillStyle = d; g.fillRect(0, 0, L, H); }
     if (K.m === 't') for (const e of [0, 1]) { g.save(); if (e) { g.translate(L, 0); g.scale(-1, 1); } g.beginPath(); g.moveTo(0, 170); g.lineTo(32, 190); g.quadraticCurveTo(40, 380, 78, H); g.lineTo(0, H); g.fill(); g.restore(); }
     if (K.m === 'k') { const y = 150; g.fillRect(0, y, L, 74); g.fillStyle = '#c5202c'; g.fillRect(0, y + 17, L, 20); g.fillStyle = '#17181b'; g.fillRect(0, y + 37, L, 20); }

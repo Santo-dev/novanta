@@ -1,6 +1,6 @@
 # Novanta 3D
 
-App de résultats de foot de Santo, pensée d'abord pour iPhone. Équipes : AC Milan, RAAL, Palermo. Championnats : Serie A, Serie B, Jupiler Pro League et coupes. Répondre en français.
+App de résultats de foot de Santo, pensée d'abord pour iPhone. Équipes : AC Milan, RAAL, Palermo. Championnats : Serie A, Serie B, Jupiler Pro League et coupes, plus Premier League, Liga, Bundesliga, Ligue 1, Ligue 2, Liga Portugal et Eredivisie (sans équipe favorite). Répondre en français.
 
 ## Démarrer
 Page statique, sans étape de construction. `python3 -m http.server` à la racine, puis ouvrir la page.
@@ -12,6 +12,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
 - `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
+- `europe.js` : les sept championnats sans favori, une ligne par club (nom, classement relevé, maillot aux couleurs traditionnelles). Leurs matchs se chargent à l'ouverture (`suivre` dans `donnees.js`)
 - `coupes.js` : coupe de Belgique (absente d'ESPN : relevé embarqué, puis TheSportsDB, au plus 30 appels par minute), logos des petits clubs et des compétitions
 - `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
@@ -27,10 +28,10 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
-- Ce que l'app calcule elle-même (« Qui domine ? », « En vue ») est signalé à l'écran. ESPN ne donne tirs situés, duels, ballons touchés et xG qu'en Serie A, coupe d'Italie et Europe : ailleurs, le bloc disparaît, il n'est jamais rempli de zéros.
+- Ce que l'app calcule elle-même (« Qui domine ? », « En vue ») est signalé à l'écran. ESPN ne donne tirs situés, duels, ballons touchés qu'en Serie A, coupe d'Italie et Europe, et les xG aussi en Premier League, Liga, Bundesliga et Ligue 1 (tirs situés à vérifier dans ces quatre-là) : ailleurs, le bloc disparaît, il n'est jamais rempli de zéros.
 - Joueurs : effectifs gardés six heures sur l'appareil. Le maillot est montré de dos. Les maillots de joueurs hors écran rendent leur mémoire (`montrerMaillots`).
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
-- Maillots inspirés des modèles 2026-27, sans sponsor ni marque.
+- Maillots inspirés des modèles 2026-27 (couleurs traditionnelles seulement pour les clubs d'`europe.js`), sans sponsor ni marque.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
 - iPhone, écran d'accueil : barre d'état en `default`. Avec `black-translucent`, iOS laisse en bas une bande où rien ne se dessine. Le style est lu à l'ajout de l'icône.
 
@@ -38,4 +39,5 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 1. Vérifier le direct de la coupe de Belgique pendant les quarts (2 au 4 février 2027) : l'offre gratuite de TheSportsDB donne peut-être le score avec retard.
 2. Tester la fluidité sur un vrai iPhone.
 3. Taille des noms des remplaçants sur le terrain.
-4. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.
+4. Vrais modèles 2026-27 pour les clubs d'`europe.js`, à commencer par les plus connus.
+5. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.

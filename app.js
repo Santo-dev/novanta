@@ -1,9 +1,9 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=11';
+import { creer, monde } from './monde.js?v=12';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
-const PRO = { 'ita.1': 'Serie A', 'bel.1': 'Pro League', 'ita.2': 'Serie B' };
+const PRO = { 'ita.1': 'Serie A', 'bel.1': 'Pro League', 'ita.2': 'Serie B', ...Object.fromEntries(CHAMPS.slice(3).map(l => [l.k, l.n])) };
 const court = c => COURT[c.id] || nom(c).replace('AC Milan', 'Milan').replace('Hellas ', '');
 const large = () => innerWidth >= 820;
 
@@ -73,7 +73,7 @@ function panneauClub(id) {
   /* .essentiel : ce qu'on voit en ouvrant l'app ; la suite apparaît quand la feuille monte */
   const carte = (m, t, s, e, c = '') => `<button class="tuile ${c}" data-m="${esc(m.id)}"><small>${t}</small>${img(adv(m, id))}<strong class="${s[0]}">${s[1]}</strong><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(m, id)))}</b><em>${e}</em></button>`;
   const tete = `<div class="club"><div><h1${court({ id }).length > 9 ? ' class="l"' : ''}>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
-    `<div class="duo">${n ? n.etat === 'in' ? carte(n, point + (n.hor || n.brut === 'STATUS_HALFTIME' ? 'Direct, ' + statut(n).toLowerCase() : 'En direct'), ['vif', scoreCourt(n)], suiviLive(n), 'vive') : carte(n, 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}${n.lg === l ? '' : ', ' + COMPET[n.lg]}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}${d.lg === l ? '' : ', ' + COMPET[d.lg]}`) : ''}</div>`;
+    `<div class="duo">${n ? n.etat === 'in' ? carte(n, point + (n.hor || n.brut === 'STATUS_HALFTIME' ? 'Direct, ' + statut(n).toLowerCase() : 'En direct'), ['vif', scoreCourt(n)], suiviLive(n), 'vive') : carte(n, 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}${n.lg === l ? '' : ', ' + COMPET[n.lg]}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}${d.lg === l ? '' : ', ' + COMPET[d.lg]}`) : ''}${n || d ? '' : ['Prochain match', 'Dernier match'].map(t => `<button class="tuile" disabled><small>${t}</small><span class="lg"></span><strong>…</strong><b>${direct && !suivis.get(l)?.[1] ? 'Ça charge' : 'Pas encore connu'}</b><em>&nbsp;</em></button>`).join('')}</div>`;
   const suite = () => { const nb = butsClub(id).length; return `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div><div class="qs" role="group" aria-label="Questions sur le club"><button data-eff="${id}"><b>L’effectif</b><small>Tous ses joueurs</small></button>${questionsDe(id).map(([k, t]) => `<button data-q="${k}" data-qc="${id}"><b>${t}</b></button>`).join('')}</div>` + parcoursClub(id); };
   return { chips, tete, suite };
 }
@@ -85,6 +85,12 @@ function parcoursClub(id) {
   const pile = (M, f) => `<span class="logos">${M.map(m => `<span class="${f(m)}">${img(adv(m, id))}</span>`).join('')}</span>`;
   let mois = ''; const lignes = L.map(m => { const t = maj1(fmt(new Date(m.date), { month: 'long' })), h = t !== mois ? `<li class="mois">${mois = t}</li>` : ''; return h + rang(m); }).join('');
   return `<div class="parc ${av ? 'av' : ''}"><div class="onglet" role="group" aria-label="Matchs du club"><i></i><button data-parc="passes" aria-pressed="${!av}"><b>Matchs joués</b>${pile(J.slice(0, 4).reverse(), m => resultat(m, id))}</button><button data-parc="avenir" aria-pressed="${av}"><b>À venir</b>${pile(V.slice(0, 4), () => '')}</button></div></div><ul class="lst">${lignes || `<li class="note">${av ? 'Aucun match programmé pour le moment.' : 'Aucun match connu pour le moment.'}</li>`}</ul><p class="note">${source()}</p>`;
+}
+/* Ouvre un championnat : si le classement a bougé, le portant est refait en gardant le club regardé */
+async function suivreIci() {
+  const l = ici.l; if (!['vestiaire', 'classement'].includes(ici.e) || l === 'favoris') return;
+  const avant = clubs(l); if (!await suivre(l)) return; while (doigt) await attendre(200); if (ici.l !== l || !['vestiaire', 'classement'].includes(ici.e)) return;
+  const ap = clubs(l), id = avant[ici.i], neuf = ap.join() !== avant.join(); if (neuf) { ici.i = Math.max(0, ap.indexOf(id)); ici.y = F.scrollTop; } dessiner(neuf);
 }
 /* ---------- matchs ---------- */
 function ligneMatch(m, date) {
@@ -207,7 +213,7 @@ const ECRANS = {
   vestiaire(neuf) {
     const L = clubs(ici.l); ici.i = Math.min(ici.i, L.length - 1); const id = L[ici.i];
     if (neuf) { monde.scene('vestiaire'); monde.maillots(L.map(kitClub), 'rail', ici.i); }
-    teinter(id, court({ id })); const P = panneauClub(id); clearTimeout(tSuite); tSuite = 0; C.innerHTML = `<div class="essentiel">${P.chips}<div class="tete-club">${P.tete}</div></div>${P.suite()}`;
+    teinter(id, court({ id })); if (neuf) suivreIci(); const P = panneauClub(id); clearTimeout(tSuite); tSuite = 0; C.innerHTML = `<div class="essentiel">${P.chips}<div class="tete-club">${P.tete}</div></div>${P.suite()}`;
   },
   matchs(neuf) {
     const chips = `<div class="chips" role="group" aria-label="Compétition">${[['tout', 'Tout'], ...LIGUES.map(l => [l.k, PRO[l.k] || l.n])].map(([k, t]) => `<button data-filtre="${k}" aria-pressed="${filtre === k}">${logoComp(k)}${t}</button>`).join('')}</div>`;
@@ -261,7 +267,7 @@ const ECRANS = {
   classement(neuf) {
     const l = ici.l, T = tables[l] || []; ici.i ??= Math.max(0, T.findIndex(x => x.id === prefs[l])); const vu = T[ici.i]?.id;
     if (neuf) { monde.scene('vestiaire'); monde.maillots(T.map(x => kitClub(x.id)), 'rail', ici.i); }
-    if (vu) teinter(vu, rangDe(vu)); const Z = new Map();
+    if (vu) teinter(vu, rangDe(vu)); if (neuf) suivreIci(); const Z = new Map();
     C.innerHTML = `<div class="chips">${Object.entries(PRO).map(([k, n]) => `<button data-cl="${k}" aria-pressed="${k === l}">${logoComp(k)}${n}</button>`).join('')}</div><table><thead><tr><th>#</th><th>Équipe</th><th>J</th><th>+/-</th><th>Pts</th></tr></thead><tbody>${T.map((x, i) => { const z = zone(x.z), d = x.bp - x.bc; if (z) Z.set(z[1], z[2]); return `<tr class="${i === ici.i ? 'vu' : x.id === prefs[l] ? 'moi' : ''}"><td><i class="${z ? 'z' : ''}" ${z ? `style="--z:${z[2]}"` : ''}>${x.rg}</i></td><td><button data-rang="${i}">${img(x)}${esc(nom(x))}${I.d}</button></td><td>${x.j}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${x.pts}</td></tr>`; }).join('')}</tbody></table><div class="leg">${[...Z].map(([n, c]) => `<span><i style="--z:${c}"></i>${n}</span>`).join('')}</div><p class="note">${source()}</p>`;
   },
   stade(neuf) {
@@ -289,7 +295,7 @@ const source = () => direct ? `Résultats ESPN, à jour à ${fmt(dernierMaj, { h
 /* ---------- réglages ---------- */
 function reglages() {
   $('reglages').innerHTML = `<div class="tete"><h2>Réglages</h2><button class="rond" data-fermer aria-label="Fermer">${I.x}</button></div><div class="seg" role="group" aria-label="Apparence">${[['auto', 'Automatique'], ['jour', 'Jour'], ['nuit', 'Nuit']].map(([k, n]) => `<button data-th="${k}" aria-pressed="${prefs.theme === k}">${n}</button>`).join('')}</div><button class="sw" role="switch" aria-checked="${prefs.europe}" data-eu><span>Tous les matchs européens<small>Sinon, seulement ceux de tes équipes</small></span><i></i></button>` +
-    LIGUES.slice(0, 3).map(l => `<div><h3 class="s">Mon équipe de ${PRO[l.k]}</h3><div class="eq">${Object.entries(TEAMS[l.k]).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<button data-e="${l.k}|${id}" aria-pressed="${prefs[l.k] == id}">${img({ id })}${esc(n)}</button>`).join('')}</div></div>`).join('') + '<p class="note">Les logos appartiennent aux clubs.</p>';
+    FAVS.map(l => `<div><h3 class="s">Mon équipe de ${PRO[l.k]}</h3><div class="eq">${Object.entries(TEAMS[l.k]).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<button data-e="${l.k}|${id}" aria-pressed="${prefs[l.k] == id}">${img({ id })}${esc(n)}</button>`).join('')}</div></div>`).join('') + '<p class="note">Les logos appartiennent aux clubs.</p>';
 }
 /* ---------- actions ---------- */
 async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await completer(parId.get(id)); if (ici.e === 'match' && ici.m === id) dessiner(); } catch {} }
@@ -445,7 +451,7 @@ async function actualiser() {
   if (auj !== vrai()) { if (sel === auj) sel = vrai(); auj = vrai(); }
   try { await charger(sel, true); if (sel !== auj) await charger(auj, true); dernierMaj = new Date(); direct = true; } catch { return; }
   await ouverte;
-  await Promise.allSettled([completerFavs(), chargerBelge(), ...LIGUES.slice(0, 3).map(l => chargerClassement(l.k))]);
+  await Promise.allSettled([completerFavs(), chargerBelge(), ...FAVS.map(l => chargerClassement(l.k))]); suivreIci();
   if (ici.m) await completer(parId.get(ici.m)).catch(() => {});
   const montrer = () => ['vestiaire', 'matchs', 'match'].includes(ici.e) && !doigt && dessiner();
   montrer(); if (!rattrape) { rattrape = true; await rattraper(); montrer(); }

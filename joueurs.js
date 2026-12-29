@@ -117,7 +117,9 @@ function statsMatch(m) {
 
 /* ---------- questions sur un club : calculées sur tous les matchs de championnat de la saison ---------- */
 const QUESTIONS = { quand: 'Quand marque-t-il ?', qui: 'Qui fait la différence ?', premier: 'Et s’il marque en premier ?', maison: 'Plus fort à domicile ?', chance: 'Efficace ou chanceux ?' };
-const questionsDe = id => Object.entries(QUESTIONS).filter(([k]) => k !== 'chance' || ligueDe(id) === 'ita.1');
+/* Championnats où ESPN donne les xG (vérifié le 29 décembre 2026 ; Portugal et Pays-Bas : toujours zéro) */
+const AVEC_XG = ['ita.1', 'eng.1', 'esp.1', 'ger.1', 'fra.1'];
+const questionsDe = id => Object.entries(QUESTIONS).filter(([k]) => k !== 'chance' || AVEC_XG.includes(ligueDe(id)));
 async function chargerSaison(l) { const M = []; for (let d = new Date(SAISON, 7, 1); d <= new Date(); d.setMonth(d.getMonth() + 1)) M.push(iso(d).slice(0, 7).replace('-', '')); await Promise.all(M.map(x => chargerMois(l, x))); }
 const saisonDe = id => passes(id).filter(m => m.lg === ligueDe(id) && !/POSTPONED|CANCEL|ABANDON/.test(m.brut || ''));
 const xg = new Map();
