@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=14';
+import { silhouette, poser, frapper, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=15';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;

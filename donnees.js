@@ -167,7 +167,7 @@ async function lireSuite(m, e) {
     i = T.findIndex(x => x.scoringPlay && !x.shootout && x.clock?.displayValue === e.mn && (e.t === 'O' ? x.ownGoal : eqp(x) === e.eq)); if (i >= 0) { A = i < 25 && p > 1 ? [...(await page(p - 1)).items, ...T] : T; i = A.indexOf(T[i]); break; }
     if (but <= cle(T[0])) hauts = p - 1; else if (but >= cle(T[T.length - 1])) bas = p + 1; else return []; p = Math.min(hauts, Math.max(bas, p + (hauts < p ? -1 : 1)));
   }
-  if (!A) return []; const g = A[i], nomDe = x => (x.text || '').replace(/ \(.*/, '').split(' ').slice(1).join(' ') || (x.text || '').replace(/ \(.*/, ''), quel = x => x.participants?.[0]?.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1] || 'j' + x.id;
+  if (!A) return []; const g = A[i], nomDe = x => { const n = ((x.text || '').match(/([^.!(]+) \(/)?.[1] || '').trim(); return n.split(' ').slice(1).join(' ') || n; }, quel = x => x.participants?.[0]?.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1] || 'j' + x.id;
   if (g.fieldPositionX == null) return []; const pied = g.contactType?.text || g.text || '';
   e.tir = [g.fieldPositionX, g.fieldPositionY, g.goalPositionY ?? g.fieldPosition2Y ?? 50, (/head/i.test(pied) ? 'T' : /left/i.test(pied) ? 'G' : 'D') + (e.tir?.[3].slice(1) || 'm'), g.goalPositionZ == null ? null : g.goalPositionZ / 38 * 2.44];
   e.buteur = { id: quel(g), no: g.participants?.[0]?.jersey || '', nom: (e.j || '').replace(/^\S\.\s/, '') }; if (e.t === 'P') return [];
