@@ -9,6 +9,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 ## Fichiers
 - `app.js` : écrans, navigation, défilement. `style.css` : style
 - `monde.js` : moteur 3D (Three.js 0.180 chargé par jsdelivr) : maillots, stades, joueurs, buts, étiquettes du onze
+- `silhouettes.js` : les joueurs en 3D. Un volume articulé (12 os) et une texture par joueur, donc un seul dessin chacun, plus ses ombres. Attitudes : `poser` (course), `frapper`, `teter`, `lancer`, `plonger`, `feter`
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
 - `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
@@ -32,6 +33,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Joueurs : effectifs gardés six heures sur l'appareil. Le maillot est montré de dos. Les maillots de joueurs hors écran rendent leur mémoire (`montrerMaillots`).
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27 (couleurs traditionnelles seulement pour les clubs d'`europe.js`), sans sponsor ni marque.
+- Buts en 3D : `suiteDuBut` (`donnees.js`) lit le relevé complet d'ESPN (`…/competitions/{id}/plays`, environ 1 500 gestes) et garde jusqu'à quatre ballons avant le tir, avec départ, arrivée, nom et numéro. `rejouer` (`monde.js`) suit ces positions. Vide en Pro League et Serie B : la passe est alors illustrée dans l'axe, sans côté, et `sourceBut` le dit. Peau, cheveux et chaussures sont tirés au hasard d'après le nom, jamais présentés comme réels.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
 - iPhone, écran d'accueil : barre d'état en `default`. Avec `black-translucent`, iOS laisse en bas une bande où rien ne se dessine. Le style est lu à l'ajout de l'icône.
 

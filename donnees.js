@@ -150,6 +150,39 @@ async function completer(m) {
   }
   m.ev = ev.sort((a, b) => rang(a) - rang(b)); m.plus = true;
 }
+/* L'action d'un but, passe après passe : le relevé complet d'ESPN (Serie A, coupes d'Europe et grands championnats ; ailleurs il est vide).
+   Environ 1 500 gestes par match, lus par pages de 100 : on vise la page de la minute du but. e.jeu = [{ x, y, x2, y2, id, no, nom, g }], vide si ESPN n'a rien. */
+const RELEVE = 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/', suites = new Map();
+const cleBut = (m, e) => m.id + '|' + e.mn + '|' + e.eq + '|' + e.j;
+function suiteDuBut(m, e) {
+  const k = cleBut(m, e); if (e.jeu) return Promise.resolve(e.jeu); if (m.lg === 'bel.cup') return Promise.resolve(e.jeu = []);
+  if (!suites.has(k)) suites.set(k, lireSuite(m, e).then(L => { if (m.etat === 'post' || L.length) e.jeu = L; else suites.delete(k); return L; }).catch(() => { suites.delete(k); return null; })); return suites.get(k);
+}
+async function lireSuite(m, e) {
+  const page = p => json(`${RELEVE}${m.lg}/events/${m.id}/competitions/${m.id}/plays?limit=100&page=${p}`), eqp = x => +(x.team?.$ref?.match(/teams\/(\d+)/)?.[1] || 0);
+  const mt = minute(e.mn), per = mt < 46 ? 1 : mt < 91 ? 2 : mt < 106 ? 3 : 4, but = per * 1e3 + mt, cle = x => (x.period?.number || 1) * 1e3 + minute(x.clock?.displayValue || 0);
+  let p = Math.max(1, Math.round((mt + (per > 1 ? 4 : 0)) / 98 * 15 + .4)), bas = 1, hauts = 99, A = null, i = -1;
+  for (let n = 0; n < 7 && bas <= hauts; n++) {
+    const r = await page(p), T = r.items || []; hauts = Math.min(hauts, r.pageCount || 1); if (!T.length) { if (r.count < 100 || p <= hauts) return []; p = hauts; continue; }
+    i = T.findIndex(x => x.scoringPlay && !x.shootout && x.clock?.displayValue === e.mn && (e.t === 'O' ? x.ownGoal : eqp(x) === e.eq)); if (i >= 0) { A = i < 25 && p > 1 ? [...(await page(p - 1)).items, ...T] : T; i = A.indexOf(T[i]); break; }
+    if (but <= cle(T[0])) hauts = p - 1; else if (but >= cle(T[T.length - 1])) bas = p + 1; else return []; p = Math.min(hauts, Math.max(bas, p + (hauts < p ? -1 : 1)));
+  }
+  if (!A) return []; const g = A[i], nomDe = x => (x.text || '').replace(/ \(.*/, '').split(' ').slice(1).join(' ') || (x.text || '').replace(/ \(.*/, ''), quel = x => x.participants?.[0]?.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1] || 'j' + x.id;
+  if (g.fieldPositionX == null) return []; const pied = g.contactType?.text || g.text || '';
+  e.tir = [g.fieldPositionX, g.fieldPositionY, g.goalPositionY ?? g.fieldPosition2Y ?? 50, (/head/i.test(pied) ? 'T' : /left/i.test(pied) ? 'G' : 'D') + (e.tir?.[3].slice(1) || 'm'), g.goalPositionZ == null ? null : g.goalPositionZ / 38 * 2.44];
+  e.buteur = { id: quel(g), no: g.participants?.[0]?.jersey || '', nom: (e.j || '').replace(/^\S\.\s/, '') }; if (e.t === 'P') return [];
+  /* On remonte tant que l'équipe garde le ballon. Un duel ou une parade n'interrompt pas l'action ; une passe adverse, une faute ou un arrêt de jeu, si. */
+  const L = [], sorte = x => x.type?.type || ''; let long = 0, suivant = [g.fieldPositionX, g.fieldPositionY];
+  for (let k = i - 1; k >= 0 && L.length < 4; k--) {
+    const x = A[k], s = sorte(x), nous = eqp(x) === e.eq; if (x.period?.number !== g.period?.number || (g.clock?.value - x.clock?.value) > 28 || /foul|goal|kickoff|^out$|offside|half|corner-awarded/.test(s)) break;
+    if (!nous) { if (/pass|cross|throw|kick/.test(s) && !/block/.test(s) || /clear|interception/.test(s) && L.length) break; continue; }
+    const tir = /shot|attempt-|post|woodwork/.test(s); if (x.fieldPosition2X == null || !/pass|cross|throw|corner|free-kick|goal-kick/.test(s) && !tir || /block/.test(s) && !tir) continue;
+    const d = (a, b, c, f) => Math.hypot((a - c) * 1.05, (b - f) * .68), l = d(x.fieldPositionX, x.fieldPositionY, x.fieldPosition2X, x.fieldPosition2Y) / 19 + d(x.fieldPosition2X, x.fieldPosition2Y, ...suivant) / 8.5; if (L.length && long + l > 8.5) break; long += l; suivant = [x.fieldPositionX, x.fieldPositionY];
+    L.unshift({ x: x.fieldPositionX, y: x.fieldPositionY, x2: x.fieldPosition2X, y2: x.fieldPosition2Y, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: tir ? 'tir' : /throw/.test(s) ? 'touche' : /corner/.test(s) ? 'corner' : /free-kick|goal-kick/.test(s) ? 'coup' : '' });
+    if (/throw|corner|free-kick|goal-kick/.test(s)) break;
+  }
+  return L;
+}
 const rang = e => e.t === 'S' && e.mn === "45'" ? 45.6 : minute(e.mn);
 const minute = s => { const [a, b] = String(s).replaceAll("'", '').split('+'); return +a + (+b || 0) / 100; };
 const vrai = () => iso(new Date());
