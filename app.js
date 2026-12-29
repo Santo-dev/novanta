@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=15';
+import { creer, monde } from './monde.js?v=16';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -165,7 +165,7 @@ let vuBut = null;
 /* Ce qui est vrai et ce qui est illustré, dit clairement */
 function sourceBut(e) {
   const n = e.jeu?.length, L = n ? [...e.jeu.map(x => x.nom), e.buteur.nom].filter((x, i, A) => x && x !== A[i - 1]) : [];
-  return (n ? `<p class="suite">${L.map(esc).join('<i></i>')}</p>` : '') + `<p class="source${e.tir ? '' : ' i'}">${n ? `${n > 1 ? `Les ${n} derniers ballons` : 'Le dernier ballon'} et le tir sont réels (ESPN). Défenseurs, gardien et allure des joueurs illustrés.` : e.tir ? e.t === 'P' ? 'Tir réel (ESPN). Joueurs illustrés.' : e.x ? 'Tir réel (ESPN). Passe illustrée : on ne connaît pas son côté.' : 'Tir réel (ESPN). Joueurs et course illustrés.' : 'Action illustrée : ESPN ne donne ni la passe ni la position de ce tir.'}</p>`;
+  return (n ? `<p class="suite">${L.map(esc).join('<i></i>')}</p>` : '') + `<p class="source${e.tir ? '' : ' i'}">${n ? `${n > 1 ? `Les ${n} derniers ballons` : 'Le dernier ballon'} et le tir sont réels (ESPN). ${e.jeu.some(x => x.libre) ? e.jeu.some(x => x.via?.adv) ? 'Ballon dévié par un adversaire : fin du trajet reconstituée. ' : 'Une partie du trajet du ballon est reconstituée. ' : ''}Défenseurs, gardien et allure des joueurs illustrés.` : e.tir ? e.t === 'P' ? 'Tir réel (ESPN). Joueurs illustrés.' : e.x ? 'Tir réel (ESPN). Passe illustrée : on ne connaît pas son côté.' : 'Tir réel (ESPN). Joueurs et course illustrés.' : 'Action illustrée : ESPN ne donne ni la passe ni la position de ce tir.'}</p>`;
 }
 let demande = 0;
 async function lancerBut() {

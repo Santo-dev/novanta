@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=15';
+import { silhouette, poser, frapper, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=16';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;
@@ -456,13 +456,20 @@ function rejouer(b, k1, k2) {
   if (pen) S.set(41.5, .17, 0); S.x = min(S.x, 50.6);
   const avant = new V3(E.x - S.x, 0, E.z - S.z).normalize(), jeu = pen ? [] : b.jeu || [], cote = S.z >= 0 ? 1 : -1, id = b.but?.id || 'buteur', solo = !jeu.length && !b.passe && !geste.includes('k') && !pen;
   /* Trajet du ballon : passes (p) et courses balle au pied */
-  const L = []; let T1 = pen ? 1.5 : .7, fin = null; const aller = (a, z, d, o = {}) => { L.push({ a: a.clone(), b: z.clone(), t0: T1, t1: T1 += d, h: 0, ...o }); };
+  const L = []; let T1 = pen ? 1.5 : .7, fin = null, contre = null; const aller = (a, z, d, o = {}) => { L.push({ a: a.clone(), b: z.clone(), t0: T1, t1: T1 += d, h: 0, ...o }); };
   const course = (z, id) => { const d = fin.distanceTo(z); if (d > .4) aller(fin, z, borne(d / 8.5, .16, 2.4), { id }); else T1 += .1; };
   if (jeu.length) {
     jeu.forEach((q, i) => {
       const a = terrain(q.x, q.y, q.g === 'touche' ? 2.1 : .17), der = i === jeu.length - 1; if (fin) course(a.clone().setY(.17), q.id);
       let z = terrain(q.x2, q.y2); const d = z.distanceTo(S); if (der && (d < 2.5 || tete)) z = S.clone();
-      const l = a.distanceTo(z); aller(a, z, borne(l / 19, .34, 2.1), { p: q, h: q.g === 'tir' ? .3 : der && tete ? max(1.6, l * .11) : l > 24 ? l * .12 : 0 }); fin = z.clone().setY(.17);
+      /* Ballon dévié ou resté en l'air : il file jusqu'au joueur suivant, personne ne le porte */
+      if (q.libre) {
+        const n = jeu[i + 1], but = n ? terrain(n.x, n.y) : S.clone(), haut = q.g === 'centre' || q.g === 'corner', p = q.via && terrain(q.via.x, q.via.y, haut ? 1.7 : .5);
+        if (p && p.distanceTo(but) > 1.5 && p.distanceTo(a) > 1.5) { const u = a.distanceTo(p), w = p.distanceTo(but); aller(a, p, borne(u / 19, .3, 1.6), { p: q, h: haut ? max(.8, u * .08) : 0, devie: true }); if (q.via.adv) contre = { t: T1, p: p.clone().setY(0), no: q.via.no, nom: q.via.nom }; aller(p, but, borne(w / 16, .35, 1.7), { libre: true, h: haut ? max(.6, w * .09) : w > 12 ? 1 : .2 }); }
+        else { const u = a.distanceTo(but); aller(a, but, borne(u / 18, .4, 2.1), { p: q, h: haut ? max(1.6, u * .11) : u > 24 ? u * .12 : 0 }); }
+        fin = but.clone().setY(.17); return;
+      }
+      const l = a.distanceTo(z); aller(a, z, borne(l / 19, .34, 2.1), { p: q, h: q.g === 'tir' ? .3 : q.g === 'centre' ? max(1.4, l * .1) : der && tete ? max(1.6, l * .11) : l > 24 ? l * .12 : 0 }); fin = z.clone().setY(.17);
     });
     if (L[L.length - 1].b.distanceTo(S) > .3) course(S, id);
   } else if (!pen) {
@@ -474,17 +481,19 @@ function rejouer(b, k1, k2) {
   /* Joueurs de l'action : des rendez-vous [temps, lieu] tirés du trajet du ballon */
   const Q = new Map(), qui = (i, no, nom) => { if (!Q.has(i)) Q.set(i, { no, nom, K: [], F: [], act: [] }); const q = Q.get(i); q.no ||= no; q.nom ||= nom; return q; };
   L.forEach((s, i) => {
-    const d = s.b.clone().sub(s.a).setY(0).normalize(), pr = L[i + 1], q = s.p ? qui(s.p.id, s.p.no, s.p.nom) : qui(s.id);
-    q.K.push([s.t0, s.a.clone().addScaledVector(d, -.42)]); if (s.p) { q.F.push([s.t0, s.p.g]); q.act.push([s.t0 - .7, s.t0 + .45]); const n = pr ? pr.p?.id || pr.id : id; if (n) qui(n).K.push([s.t1, s.b.clone().addScaledVector(pr ? pr.b.clone().sub(pr.a).setY(0).normalize() : avant, -.42)]); }
+    const d = s.b.clone().sub(s.a).setY(0).normalize(), pr = L[i + 1], n = pr ? pr.p?.id || pr.id : id, recu = () => qui(n).K.push([s.t1, s.b.clone().addScaledVector(pr ? pr.b.clone().sub(pr.a).setY(0).normalize() : avant, -.42)]);
+    if (s.libre) return recu(); const q = s.p ? qui(s.p.id, s.p.no, s.p.nom) : qui(s.id);
+    q.K.push([s.t0, s.a.clone().addScaledVector(d, -.42)]); if (s.p) { q.F.push([s.t0, s.p.g]); q.act.push([s.t0 - .7, s.t0 + .45]); if (!s.devie) recu(); }
     else { q.K.push([s.t1, s.b.clone().addScaledVector(d, -.42)]); q.act.push([s.t0 - .2, s.t1 + .3]); }
   });
   { const q = qui(id, b.but?.no, b.but?.nom); q.K.push([T1, S.clone().addScaledVector(avant, -.42)]); q.act.push([T1 - .8, 99]); if (pen) q.K.unshift([.5, S.clone().addScaledVector(avant, -5)]); }
   let but; for (const [i, q] of Q) {
     q.K.sort((a, z) => a[0] - z[0]); const [t0, p0] = q.K[0], d = i === id ? avant : new V3(.95, 0, sign(p0.z) * -.3), fixe = ['touche', 'corner', 'coup'].includes(q.F[0]?.[1]) && q.F[0][0] === t0;
-    if (t0 > .05 && !pen) q.K.unshift([0, p0.clone().addScaledVector(d, -min(fixe ? 1.6 : 13, t0 * 4.6))]); const [tn, pn] = q.K[q.K.length - 1]; if (i !== id) q.K.push([tn + 1.6, new V3(min(47, pn.x + 6), 0, pn.z * .9)]);
+    if (t0 > .05 && !pen) { const p = p0.clone().addScaledVector(d, -min(fixe ? 1.6 : 6, t0 * 4)); q.K.unshift([0, p]); if (t0 > 2.2) q.K.splice(1, 0, [t0 - 1.6, p.clone()]); } const [tn, pn] = q.K[q.K.length - 1]; if (i !== id) q.K.push([tn + 1.6, new V3(min(47, pn.x + 6), 0, pn.z * .9)]);
     for (const k of q.K) k[1].setY(0); const j = mk(k1, q.K[0][1], { id: c1, no: q.no, nom: q.nom, cle: q.nom || b.graine + i }, { K: q.K, F: q.F, act: q.act, buteur: i === id }); if (i === id) but = j;
     if (q.nom) { j.tag = pastille(q.no, q.nom); figur.add(j.tag); }
   }
+  if (contre) { const p = contre.p, d = new V3(1.2, 0, sign(p.z) * -3), K = [[0, p.clone().add(d)], [max(.1, contre.t - .7), p.clone().add(d)], [contre.t, p], [contre.t + 1.2, p.clone().add(new V3(1.5, 0, 0))]]; mk(k2, K[0][1], { id: c2, no: contre.no, cle: contre.nom || 'contre' }, { K, F: [[contre.t, 'tacle']] }); }
   const GK = [loin3(k1[0], '8ef0d2') < 120 ? 'f08a3c' : '8ef0d2', '16161a', 'u', '16161a'], g = mk(GK, new V3(51.4, 0, borne((S.z + (O.z - S.z) * .3) * .16, -1.8, 1.8)), { gardien: true, no: '1', cle: 'gardien' + c2 }); g.gardien = true; g.p1 = new V3(51.2, 0, mel(borne(S.z * .16, -1.8, 1.8), E.z, .55)); g.pm = new V3(51.4, 0, borne(S.z * .16, -1.8, 1.8)); g.cz = sign(E.z - g.pm.z) || 1;
   /* Les autres sont illustrés : ils glissent avec le jeu, sans se trouver sur le chemin du ballon */
   const nb = pen ? 5 : 6, libre = p => { for (let n = 0; n < 6; n++) for (const s of [...L, { a: S, b: E }]) { const d = s.b.clone().sub(s.a).setY(0), l = d.lengthSq() || 1, u = borne(((p.x - s.a.x) * d.x + (p.z - s.a.z) * d.z) / l, 0, 1), dx = p.x - s.a.x - d.x * u, dz = p.z - s.a.z - d.z * u, e = hypot(dx, dz); if (e < 1.15) { const k = (1.3 - e) / (e || 1); p.x += (e ? dx : 0) * k; p.z += (e ? dz : 1) * k; } } return p; };
