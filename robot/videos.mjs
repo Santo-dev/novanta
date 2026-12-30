@@ -1,7 +1,7 @@
 /* Trouve les résumés officiels des matchs sur YouTube. Lancé par GitHub toutes les 30 minutes (.github/workflows/videos.yml).
    Sources : le flux public de chaque chaîne (15 dernières vidéos, sans clé) et les scores d'ESPN.
    Résultat : videos.json, sur la branche « videos ». { maj, v: { idDuMatch: [vidéo, chaîne, français ?] }, etat }
-   etat, pour surveiller : par chaîne, [vidéos lues, matchs des sept derniers jours, résumés reconnus], ou l'erreur.
+   etat, pour surveiller : par chaîne, [vidéos lues, matchs terminés du mois, résumés reconnus], ou l'erreur.
    Une vidéo n'est gardée que si les deux clubs sont dans son titre, que la date colle et que le score, s'il est écrit, est le bon. */
 import fs from 'fs';
 export const CHAINES = [
@@ -38,8 +38,8 @@ export const lireMatchs = (j, lg) => (j.events || []).filter(e => e.status?.type
 async function lancer(sortie) {
   const lire = f => { try { return JSON.parse(fs.readFileSync(f)); } catch { return {}; } }, D = { ...lire(new URL('./depart.json', import.meta.url)), ...lire(sortie).v }, rangs = {}, etat = {}, ancien = lire(sortie);
   const prendre = async (u, quoi) => { for (let i = 0; i < 3; i++) { try { const r = await fetch(u, { signal: AbortSignal.timeout(2e4), headers: { 'accept-language': 'fr' } }); if (r.ok) return r[quoi](); if (i === 2) throw Error(r.status); } catch (e) { if (i === 2) throw e; } await new Promise(f => setTimeout(f, 2500 * (i + 1))); } };
-  const jj = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10).replaceAll('-', ''), M = {}; let lus = 0;
-  for (const l of new Set(CHAINES.flatMap(c => c[2]))) try { M[l] = lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${jj(-7)}-${jj(0)}`, 'json'), l); } catch (e) { etat[l] = 'ESPN : ' + e.message; }
+  const mois = new Set([-20, 0].map(d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 7).replace('-', ''))), M = {}; /* ESPN refuse les plages de dates : un jour ou un mois */ let lus = 0;
+  for (const l of new Set(CHAINES.flatMap(c => c[2]))) for (const q of mois) try { (M[l] ||= []).push(...lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${q}`, 'json'), l)); } catch (e) { etat[l] = 'ESPN : ' + e.message; }
   for (let [id, nom, L] of CHAINES) try {
     if (id[0] === '@') { const t = await prendre('https://www.youtube.com/' + id, 'text'), u = t.match(/channel_id=(UC[\w-]{22})/)?.[1] || t.match(/"externalId":"(UC[\w-]{22})"/)?.[1]; if (!u) throw Error('identifiant introuvable'); console.log(id, '=', u); id = u; }
     const V = lireFlux(await prendre('https://www.youtube.com/feeds/videos.xml?channel_id=' + id, 'text')); lus++; let n = 0;
