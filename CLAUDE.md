@@ -15,7 +15,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
 - `europe.js` : les sept championnats sans favori, une ligne par club (nom, classement relevé, maillot aux couleurs traditionnelles). Leurs matchs se chargent à l'ouverture (`suivre` dans `donnees.js`)
 - `coupes.js` : coupe de Belgique (absente d'ESPN : relevé embarqué, puis TheSportsDB, au plus 30 appels par minute), logos des petits clubs et des compétitions
-- `robot/videos.mjs` : robot lancé par GitHub toutes les 30 minutes (`.github/workflows/videos.yml`). Il lit les flux publics des chaînes YouTube officielles (sans clé) et les scores d'ESPN, et écrit `videos.json` sur la branche `videos`, relu par l'app (`chargerVideos`). `robot/depart.json` : 33 résumés vérifiés à la main. Test : `node robot/test.mjs`
+- `robot/videos.mjs` : robot lancé par GitHub toutes les 30 minutes (`.github/workflows/videos.yml`). Il lit les flux publics des chaînes YouTube officielles (sans clé) et les scores d'ESPN, et écrit `videos.json` sur la branche `videos`, relu par l'app (`chargerVideos`). Une vidéo ne vaut que pour un match. `etat`, dans `videos.json`, dit chaîne par chaîne ce qui a été lu, reconnu ou écarté : à regarder en premier si des résumés manquent. ESPN refuse les plages de dates (erreur 400) : demander un jour ou un mois. `robot/depart.json` : 33 résumés vérifiés à la main, jamais remplacés. Test : `node robot/test.mjs`
 - `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
 ## Règles
