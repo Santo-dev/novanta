@@ -1,7 +1,7 @@
 /* Trouve les résumés officiels des matchs sur YouTube. Lancé par GitHub toutes les 30 minutes (.github/workflows/videos.yml).
    Sources : le flux public de chaque chaîne (15 dernières vidéos, sans clé) et les scores d'ESPN.
    Résultat : videos.json, sur la branche « videos ». { maj, v: { idDuMatch: [vidéo, chaîne, français ?] }, etat }
-   etat, pour surveiller : par chaîne, [vidéos lues, matchs terminés du mois, résumés reconnus], ou l'erreur.
+   etat, pour surveiller : par chaîne, [vidéos lues, matchs terminés du mois, résumés reconnus, titres écartés], ou l'erreur.
    Une vidéo n'est gardée que si les deux clubs sont dans son titre, que la date colle et que le score, s'il est écrit, est le bon. */
 import fs from 'fs';
 export const CHAINES = [
@@ -42,9 +42,12 @@ async function lancer(sortie) {
   for (const l of new Set(CHAINES.flatMap(c => c[2]))) for (const q of mois) try { (M[l] ||= []).push(...lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${q}`, 'json'), l)); } catch (e) { etat[l] = 'ESPN : ' + e.message; }
   for (let [id, nom, L] of CHAINES) try {
     if (id[0] === '@') { const t = await prendre('https://www.youtube.com/' + id, 'text'), u = t.match(/channel_id=(UC[\w-]{22})/)?.[1] || t.match(/"externalId":"(UC[\w-]{22})"/)?.[1]; if (!u) throw Error('identifiant introuvable'); console.log(id, '=', u); id = u; }
-    const V = lireFlux(await prendre('https://www.youtube.com/feeds/videos.xml?channel_id=' + id, 'text')); lus++; let n = 0;
-    for (const m of L.flatMap(l => M[l] || [])) for (const v of V) { const r = note(v, m); if (!r || r <= (rangs[m.id] || 0)) continue; const fr = /resume|journee/.test(net(v.titre)); if (D[m.id] && D[m.id][0] !== v.id && !rangs[m.id] && (D[m.id][2] || !fr)) continue; rangs[m.id] = r; D[m.id] = fr ? [v.id, nom, 1] : [v.id, nom]; n++; console.log(m.n, '->', v.titre); }
-    etat[nom] = [V.length, L.reduce((t, l) => t + (M[l] || []).length, 0), n];
+    const V = [], pris = new Set(), F = 'https://www.youtube.com/feeds/videos.xml?'; let n = 0, err;
+    /* UULF… : la liste des vidéos longues de la chaîne, sans les Shorts qui chassent vite les résumés du flux ordinaire */
+    for (const u of ['playlist_id=UULF' + id.slice(2), 'channel_id=' + id]) try { for (const v of lireFlux(await prendre(F + u, 'text'))) if (!pris.has(v.id)) { pris.add(v.id); V.push(v); } } catch (e) { err = e; }
+    if (!V.length) throw err || Error('flux vide'); lus++; const vus = new Set();
+    for (const m of L.flatMap(l => M[l] || [])) for (const v of V) { const r = note(v, m); if (!r || r <= (rangs[m.id] || 0)) continue; const fr = /resume|journee/.test(net(v.titre)); if (D[m.id] && D[m.id][0] !== v.id && !rangs[m.id] && (D[m.id][2] || !fr)) continue; vus.add(v.id); rangs[m.id] = r; D[m.id] = fr ? [v.id, nom, 1] : [v.id, nom]; n++; console.log(m.n, '->', v.titre); }
+    etat[nom] = [V.length, L.reduce((t, l) => t + (M[l] || []).length, 0), n, V.filter(v => !v.court && !vus.has(v.id)).slice(0, 12).map(v => new Date(v.date).toISOString().slice(5, 10) + ' ' + v.titre)];
   } catch (e) { etat[nom] = 'YouTube : ' + e.message; }
   console.log(etat);
   if (!lus) console.log('Aucune chaîne lue');
