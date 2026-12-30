@@ -11,6 +11,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `monde.js` : moteur 3D (Three.js 0.180 chargé par jsdelivr) : maillots, stades, joueurs, buts, étiquettes du onze
 - `silhouettes.js` : les joueurs en 3D. Un volume articulé (12 os) et une texture par joueur, donc un seul dessin chacun, plus ses ombres. Attitudes : `poser` (course), `frapper`, `teter`, `lancer`, `plonger`, `feter`, `devier`, `regretter`
 - `kits.js`, `stades.js` : une ligne par maillot ou par stade
+- `stades-europe.js` : les 130 stades des clubs d'`europe.js`, une ligne chacun (nom, forme, couleurs, éléments reconnaissables : pylônes, arcs, enveloppe lumineuse, falaise, rivière, chantier). La liste des champs est en tête du fichier, leur dessin dans `elements()` de `monde.js`. Noms et capacités relevés le 30 décembre 2026 ; formes et couleurs de sièges simplifiées, pas vérifiées une à une. `note` s'affiche sous le stade
 - `donnees.js` : lecture d'ESPN. `data.js`, `matchs.js` : aperçu embarqué du 24 décembre 2026. `logos.js` : logos
 - `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
 - `europe.js` : les sept championnats sans favori, une ligne par club (nom, classement relevé, maillot aux couleurs traditionnelles). Leurs matchs se chargent à l'ouverture (`suivre` dans `donnees.js`)
@@ -26,6 +27,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Glisser d'un maillot à l'autre doit rester parfaitement fluide : pendant le geste, ne changer que `.tete-club`, sans la bouger ; le reste attend (`suiteClub`).
 - Ouverture de l'app : `#intro` dans `index.html`, `ouvrir()` dans `app.js`. N'animer que `transform` et `opacity`. Ordre : logo, barre vide, maillots un par un, infos. Pas d'ouverture avec `#test`.
 - À chaque mise en ligne, augmenter `?v=` partout (`index.html` et l'import de `monde.js` dans `app.js`) : l'app s'en sert pour se mettre à jour seule.
+- Ordre des championnats : `ORDRE` et `rangees()` (`donnees.js`), choisi dans les réglages (`prefs.ordre`, absent tant que l'ordre conseillé est gardé). Toute liste de championnats à l'écran passe par `rangees()` ou `pros()`. Par défaut : championnats des équipes de Santo, Europe, coupes d'Italie et de Belgique, autres grands championnats, Ligue 2 à la fin.
 - Maillots : une seule surface lisse (`vol` dans `monde.js`), épaules pleines comme portées, une coupe par col (rond, v, polo).
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
@@ -48,4 +50,5 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 3. Taille des noms des remplaçants sur le terrain.
 4. Vrais modèles 2026-27 pour les clubs d'`europe.js`, à commencer par les plus connus.
 5. Vérifier les buts 3D (version 21) sur des buts jamais utilisés pour le réglage.
-6. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.
+6. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera, à partir de photos.
+7. À l'été 2027, revoir les stades en travaux (`note` dans `stades-europe.js`) : Villa Park, Camp Nou, Elversberg, et le retour du Betis.
