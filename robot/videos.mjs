@@ -1,6 +1,7 @@
 /* Trouve les résumés officiels des matchs sur YouTube. Lancé par GitHub toutes les 30 minutes (.github/workflows/videos.yml).
    Sources : le flux public de chaque chaîne (15 dernières vidéos, sans clé) et les scores d'ESPN.
-   Résultat : videos.json, sur la branche « videos ». { maj, v: { idDuMatch: [vidéo, chaîne, français ?] } }
+   Résultat : videos.json, sur la branche « videos ». { maj, v: { idDuMatch: [vidéo, chaîne, français ?] }, etat }
+   etat, pour surveiller : par chaîne, [vidéos lues, matchs des sept derniers jours, résumés reconnus], ou l'erreur.
    Une vidéo n'est gardée que si les deux clubs sont dans son titre, que la date colle et que le score, s'il est écrit, est le bon. */
 import fs from 'fs';
 export const CHAINES = [
@@ -35,17 +36,18 @@ export const lireFlux = x => x.split('<entry>').slice(1).map(e => { const g = r 
 export const lireMatchs = (j, lg) => (j.events || []).filter(e => e.status?.type?.state === 'post').map(e => { const C = e.competitions[0].competitors, c = k => C.find(x => x.homeAway === k); return { id: e.id, lg, date: Date.parse(e.date), h: mots(c('home').team), a: mots(c('away').team), s: [+c('home').score, +c('away').score], n: e.name }; });
 
 async function lancer(sortie) {
-  const lire = f => { try { return JSON.parse(fs.readFileSync(f)); } catch { return {}; } }, D = { ...lire(new URL('./depart.json', import.meta.url)), ...lire(sortie).v }, avant = JSON.stringify(D), rangs = {};
+  const lire = f => { try { return JSON.parse(fs.readFileSync(f)); } catch { return {}; } }, D = { ...lire(new URL('./depart.json', import.meta.url)), ...lire(sortie).v }, rangs = {}, etat = {}, ancien = lire(sortie);
   const prendre = async (u, quoi) => { for (let i = 0; i < 3; i++) { try { const r = await fetch(u, { signal: AbortSignal.timeout(2e4), headers: { 'accept-language': 'fr' } }); if (r.ok) return r[quoi](); if (i === 2) throw Error(r.status); } catch (e) { if (i === 2) throw e; } await new Promise(f => setTimeout(f, 2500 * (i + 1))); } };
   const jj = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10).replaceAll('-', ''), M = {}; let lus = 0;
-  for (const l of new Set(CHAINES.flatMap(c => c[2]))) try { M[l] = lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${jj(-7)}-${jj(0)}`, 'json'), l); } catch (e) { console.log('ESPN', l, e.message); }
+  for (const l of new Set(CHAINES.flatMap(c => c[2]))) try { M[l] = lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${jj(-7)}-${jj(0)}`, 'json'), l); } catch (e) { etat[l] = 'ESPN : ' + e.message; }
   for (let [id, nom, L] of CHAINES) try {
     if (id[0] === '@') { const t = await prendre('https://www.youtube.com/' + id, 'text'), u = t.match(/channel_id=(UC[\w-]{22})/)?.[1] || t.match(/"externalId":"(UC[\w-]{22})"/)?.[1]; if (!u) throw Error('identifiant introuvable'); console.log(id, '=', u); id = u; }
     const V = lireFlux(await prendre('https://www.youtube.com/feeds/videos.xml?channel_id=' + id, 'text')); lus++; let n = 0;
     for (const m of L.flatMap(l => M[l] || [])) for (const v of V) { const r = note(v, m); if (!r || r <= (rangs[m.id] || 0)) continue; const fr = /resume|journee/.test(net(v.titre)); if (D[m.id] && D[m.id][0] !== v.id && !rangs[m.id] && (D[m.id][2] || !fr)) continue; rangs[m.id] = r; D[m.id] = fr ? [v.id, nom, 1] : [v.id, nom]; n++; console.log(m.n, '->', v.titre); }
-    console.log(`${nom} : ${V.length} vidéos lues, ${n} résumés reconnus`);
-  } catch (e) { console.log('YouTube', nom, e.message); }
-  if (!lus) { console.log('Aucune chaîne lue'); process.exitCode = 1; return; }
-  if (JSON.stringify(D) === avant && fs.existsSync(sortie)) return console.log('Rien de nouveau'); fs.writeFileSync(sortie, JSON.stringify({ maj: new Date().toISOString(), v: D })); console.log(Object.keys(D).length, 'résumés au total');
+    etat[nom] = [V.length, L.reduce((t, l) => t + (M[l] || []).length, 0), n];
+  } catch (e) { etat[nom] = 'YouTube : ' + e.message; }
+  console.log(etat);
+  if (!lus) console.log('Aucune chaîne lue');
+  if (JSON.stringify([D, etat]) === JSON.stringify([ancien.v, ancien.etat])) return console.log('Rien de nouveau'); fs.writeFileSync(sortie, JSON.stringify({ maj: new Date().toISOString(), v: D, etat })); console.log(Object.keys(D).length, 'résumés au total');
 }
 if (process.argv[2]) await lancer(process.argv[2]);
