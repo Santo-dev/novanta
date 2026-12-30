@@ -181,25 +181,39 @@ async function lireSuite(m, e) {
   /* On remonte tant que l'équipe garde le ballon. Un duel ou une parade n'interrompt pas l'action ; une passe adverse, une faute ou un arrêt de jeu, si. */
   /* Contre son camp : si le dernier ballon vient d'un coéquipier du malheureux (passe en retrait), c'est son équipe qu'on suit (camp). xy : tout est ramené au sens de l'attaque */
   const csc = e.t === 'O', xy = x => { const f = eqp(x) !== e.eq, v = n => n == null ? n : f ? 100 - n : n; return { x: v(x.fieldPositionX), y: v(x.fieldPositionY), x2: v(x.fieldPosition2X), y2: v(x.fieldPosition2Y) }; }; let cote = e.eq;
-  const L = [], sorte = x => x.type?.type || ''; let long = 0, suivant = [g.fieldPositionX, g.fieldPositionY], apres = g, touches = [], suivantId = quel(g);
+  const L = [], sorte = x => x.type?.type || ''; let long = 0, suivant = [g.fieldPositionX, g.fieldPositionY], apres = g, touches = [], suivantId = quel(g), pas = [], duels = [], arret = null;
   /* Entre une passe et le geste suivant, on n'invente pas de course : si un adversaire a touché le ballon, ou si personne ne peut courir si vite, c'est le ballon qui a voyagé (libre), par le point de contact s'il est connu (via). */
+  /* Les horaires sont arrondis à la seconde : on garde le plus long des deux chronos, avec une seconde de marge. Une course reste possible jusqu'à 8,5 m/s, et part du point de contact si un adversaire a touché le ballon. */
+  const enLAir = tir[3][0] === 'T' || /volley/.test(sorte(g)), melee = A.slice(Math.max(0, i - 9), i).some(x => eqp(x) === e.eq && /cross|corner/.test(sorte(x)) && x.fieldPositionX > 99 && (x.fieldPositionY < 2 || x.fieldPositionY > 98)), ecart = (a, b) => Math.max(heureDe(a) - heureDe(b), (a.clock?.value || 0) - (b.clock?.value || 0), 0);
   const metres = (a, b, c, f) => Math.hypot((a - c) * 1.05, (b - f) * .68), heureDe = x => x.wallclock ? Date.parse(x.wallclock) / 1e3 : x.clock?.value || 0;
   for (let k = i - 1; k >= 0 && L.length < 4; k--) {
     const x = A[k], s = sorte(x); if (csc && !L.length && eqp(x) !== cote && /^(pass|back-pass|header)$/.test(s) && x.fieldPosition2X != null && quel(x) !== quel(g)) cote = eqp(x);
     const nous = eqp(x) === cote, c = xy(x); if (x.period?.number !== g.period?.number || (g.clock?.value - x.clock?.value) > 28 || /foul|goal|kickoff|^out$|offside|half|corner-awarded/.test(s)) break;
     if (!nous) { if (/pass|cross|throw|kick/.test(s) && !/block/.test(s) || /clear|interception/.test(s) && L.some(q => q.g !== 'relais')) break; if (csc && quel(x) === quel(g) && heureDe(g) - heureDe(x) <= 1.5) continue;   // le même contact, noté deux fois
-      if (x.fieldPositionX != null && /ball-touch|block|interception|clear|save|^tackle/.test(s)) touches.unshift({ x: c.x, y: c.y, adv: true, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x) }); continue; }
+      if (x.fieldPositionX != null) { const a = { x: c.x, y: c.y, adv: true, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), s: ecart(apres, x) };
+        if (/ball-touch|block|interception|clear|save|^tackle/.test(s)) touches.unshift(a); if (s === 'save') arret = a;
+        if (/tackle|aerial|ball-touch|block|interception|clear/.test(s) && !duels.some(q => q.id === a.id)) duels.unshift(a); }   // la vraie place d'un défenseur
+      continue; }
+    /* Dribble : ESPN en donne le lieu, la course du porteur passe par là */
+    if (s === 'take-on' && x.fieldPositionX != null) { if (quel(x) === suivantId && metres(c.x, c.y, ...suivant) > .8) pas.unshift({ x: c.x, y: c.y }); continue; }
     /* Touche courte d'un coéquipier (remise, rebond, passe contrée) : ESPN n'en donne que le lieu, elle va donc au geste suivant */
     if (/ball-touch|blocked-pass/.test(s) && x.fieldPositionX != null && quel(x) !== suivantId) {
       const d = metres(c.x, c.y, ...suivant), adv = touches.find(t => t.adv), libre = d > 2.5 && !!adv;
-      if (d > .5) { if (L.length && long + d / 16 > 8.5) break; long += d / 16; L.unshift({ x: c.x, y: c.y, x2: suivant[0], y2: suivant[1], id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: 'relais', camp: cote !== e.eq, libre, via: libre ? adv : null }); touches = []; apres = x; suivant = [c.x, c.y]; suivantId = quel(x); continue; }
+      if (d > .5) { if (L.length && long + d / 16 > 8.5) break; long += d / 16; L.unshift({ x: c.x, y: c.y, x2: suivant[0], y2: suivant[1], id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: 'relais', camp: cote !== e.eq, libre, via: libre ? adv : null, duels, pas, dt: ecart(apres, x) }); touches = []; duels = []; pas = []; apres = x; suivant = [c.x, c.y]; suivantId = quel(x); continue; }
     }
     const tir = /shot|attempt-|post|woodwork/.test(s); if (x.fieldPosition2X == null || !/pass|cross|throw|corner|free-kick|goal-kick/.test(s) && !tir || /block/.test(s) && !tir) { if (x.fieldPositionX != null && /ball-touch|aerial/.test(s)) touches.unshift({ x: c.x, y: c.y }); continue; }
-    const vol = metres(c.x, c.y, c.x2, c.y2) / 19, trou = metres(c.x2, c.y2, ...suivant), adv = touches.find(t => t.adv), libre = trou > 2.5 && (!!adv || trou / Math.max(.5, heureDe(apres) - heureDe(x) - vol + .8) > 8), via = libre ? adv || touches[0] || null : null;
-    const l = libre ? metres(c.x, c.y, ...suivant) / 16 : vol + trou / 8.5; if (L.length && long + l > 8.5) break; long += l; touches = []; apres = x; suivant = [c.x, c.y]; suivantId = quel(x);
-    L.unshift({ x: c.x, y: c.y, x2: c.x2, y2: c.y2, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: tir ? 'tir' : /throw/.test(s) ? 'touche' : /corner/.test(s) ? 'corner' : /free-kick|goal-kick/.test(s) ? 'coup' : /cross/.test(s) ? 'centre' : '', camp: cote !== e.eq, libre, via });
+    /* Passe décisive : ESPN la fait souvent finir au lieu du tir. S'il y a eu un dribble entre les deux, elle arrive au dribble */
+    if (!tir && pas.length && metres(c.x2, c.y2, ...suivant) < .6) { c.x2 = pas[0].x; c.y2 = pas[0].y; }
+    const dt = ecart(apres, x), vol = metres(c.x, c.y, c.x2, c.y2) / 19, trou = metres(c.x2, c.y2, ...suivant), adv = touches.find(t => t.adv), der = !L.length, d2 = adv ? metres(adv.x, adv.y, ...suivant) : 0;
+    const course = !(der && (enLAir || tir && melee)) && (adv ? adv.s >= 2 && d2 > 4 && d2 / (adv.s + .5) < 8 : trou / Math.max(.5, dt - vol + 1) <= 8.5), libre = trou > 2.5 && (!!adv || !course), via = libre ? adv || touches[0] || null : null;
+    const l = libre ? metres(c.x, c.y, ...suivant) / 16 : vol + Math.max(trou / 8.5, Math.min(3.2, dt - vol - .3)); if (L.length && long + l > 11) break; long += l;
+    L.unshift({ x: c.x, y: c.y, x2: c.x2, y2: c.y2, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: tir ? 'tir' : /throw/.test(s) ? 'touche' : /corner/.test(s) || /cross/.test(s) && c.x > 99 && (c.y < 2 || c.y > 98) ? 'corner' : /free-kick|goal-kick/.test(s) ? 'coup' : /cross/.test(s) ? 'centre' : '', camp: cote !== e.eq, libre, via, course: libre && course, dt, duels: duels.filter(q => q.id !== via?.id), pas, arret: /on-target/.test(s) ? arret : null, tete: tir && /header/.test(x.text || '') });
+    touches = []; duels = []; pas = []; arret = null; apres = x; suivant = [c.x, c.y]; suivantId = quel(x);
+    if (L[0].g === 'corner') break;
     if (/throw|corner|free-kick|goal-kick/.test(s)) break;
   }
+  /* Contre son camp : ESPN ne dit pas avec quoi. Après une tête, le ballon est en l'air */
+  if (csc && !/head|foot/i.test(pied) && L[L.length - 1]?.tete) tir[3] = 'T' + tir[3].slice(1);
   return { L, tir, buteur };
 }
 const rang = e => e.t === 'S' && e.mn === "45'" ? 45.6 : minute(e.mn);
@@ -361,3 +375,10 @@ function lireTirs() {
   }
 }
 lireInstantane(); lireParcours(); lireDetails(); lireCompos(); lireClassements(); lireTirs();
+
+/* ---------- résumés vidéo : liste tenue par le robot (robot/videos.mjs), relue toutes les 10 minutes ---------- */
+let videos = {}, surVideos = () => {};
+async function chargerVideos() {
+  if (document.hidden) return; try { const r = await fetch('https://raw.githubusercontent.com/Santo-dev/novanta/videos/videos.json'); if (!r.ok) return; const v = (await r.json()).v || {}; if (Object.keys(v).length === Object.keys(videos).length && Object.keys(v).every(k => videos[k]?.[0] === v[k][0])) return; videos = v; surVideos(); } catch { }
+}
+chargerVideos(); setInterval(chargerVideos, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) chargerVideos(); });

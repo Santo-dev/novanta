@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=20';
+import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=21';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;
@@ -447,11 +447,11 @@ const omb = new THREE.Mesh(gOmbre, matO); omb.scale.setScalar(.42); const TR = 9
 const trait = new THREE.Mesh(trG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); trait.frustumCulled = false;
 const NC = 260, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.2, .3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), NC); conf.frustumCulled = false; const confD = []; SS.add(ballon, omb, trait, conf); const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new V3(), _s = new V3(1, 1, 1);
 /* b : { type, tir : [x %, y %, arrivée %, geste, hauteur m] ou null, jeu : dernières passes réelles [{ x, y, x2, y2, id, no, nom, g }], but : { id, no, nom }, passe, graine, clubs : [attaque, défense] }, k1 marqueurs, k2 défenseurs.
-   Avec jeu, le ballon suit les positions d'ESPN, passe après passe. Sans jeu, une passe est illustrée dans l'axe : on ne laisse pas croire qu'on connaît le côté. */
+   Avec jeu, le ballon suit les positions d'ESPN, passe après passe. Chaque passe peut porter dt (secondes réelles jusqu'au geste suivant), pas (dribbles), duels (vraie place d'adversaires), arret (gardien sur un tir repoussé), course (après un contact adverse, le joueur repart balle au pied). sobre : seulement ce qui est connu, sans défenseurs inventés. Sans jeu, une passe est illustrée dans l'axe : on ne laisse pas croire qu'on connaît le côté. */
 const terrain = (x, y, h = .17) => new V3(borne((x / 100 - .5) * 105, -52.3, 52.3), h, borne(-(y / 100 - .5) * 68, -33.8, 33.8));
 function rejouer(b, k1, k2) {
   viderFigur(); const r = hasard(b.graine), reel = !!b.tir, pen = b.type === 'P', geste = b.tir?.[3] || (r() > .8 ? 'T' : 'D') + 'mb'[floor(r() * 2)], [c1, c2] = b.clubs || [], csc = b.type === 'O', csG = csc && !!b.but?.gardien;   // csc : le buteur joue pour l'autre équipe (k2, c2)
-  let t = b.tir || (pen ? [88.5, 50, 46 + r() * 8] : [85 + r() * 10, 38 + r() * 24, 46 + r() * 8]), tete = geste[0] === 'T';
+  let t = b.tir || (pen ? [88.5, 50, 46 + r() * 8] : [85 + r() * 10, 38 + r() * 24, 46 + r() * 8]), tete = geste[0] === 'T' && !pen;
   if (csG && !b.tir) t = [95, 47 + r() * 6, 47 + r() * 6];
   if (csc && t[0] < 50) t = [100 - t[0], 100 - t[1], ...t.slice(2)];
   const S = terrain(t[0], t[1], tete ? 1.85 : .17), E = new V3(52.5, t[4] != null ? borne(t[4], .17, 2.25) : geste.includes('h') ? 2.02 : geste.includes('b') ? .3 : 1.05, borne(-(t[2] / 100 - .5) * 68, -3.4, 3.4));
@@ -459,27 +459,35 @@ function rejouer(b, k1, k2) {
   const avant = new V3(E.x - S.x, 0, E.z - S.z).normalize(), jeu = pen ? [] : b.jeu || [], cote = S.z >= 0 ? 1 : -1, id = b.but?.id || 'buteur', solo = !csc && !jeu.length && !b.passe && !geste.includes('k') && !pen;
   /* Trajet du ballon : passes (p) et courses balle au pied */
   const L = []; let T1 = pen ? 1.5 : .7, fin = null, contre = null; const aller = (a, z, d, o = {}) => { L.push({ a: a.clone(), b: z.clone(), t0: T1, t1: T1 += d, h: 0, ...o }); };
-  const course = (z, id) => { const d = fin.distanceTo(z); if (d > .4) aller(fin, z, borne(d / 8.5, .16, 2.4), { id }); else T1 += .1; };
+  /* Course : elle passe par les dribbles et dure le temps réel. Joueur sur place : il garde le ballon ce temps-là */
+  const course = (z, id, q, vol = 0) => {
+    const V = [fin, ...(q?.pas || []).map(p => terrain(p.x, p.y)), z], N = V.slice(1).map((p, i) => p.distanceTo(V[i])), d = N.reduce((a, b) => a + b, 0), reste = q?.dt ? q.dt - vol - .3 : 0;
+    if (d > .4) { const T = borne(max(d / 8.5, min(reste, d / 2.2)), .16, 3.4); N.forEach((n, i) => { if (n > .05) aller(V[i], V[i + 1], T * n / d, { id }); }); } else T1 += borne(reste, .1, 1.2);
+  };
+  const vrais = [], voir = q => { for (const v of q.duels || []) vrais.push({ ...v, t: T1, p: terrain(v.x, v.y).setY(0) }); };
   if (jeu.length) {
-    jeu.forEach((q, i) => {
-      const a = terrain(q.x, q.y, q.g === 'touche' ? 2.1 : .17), der = i === jeu.length - 1; if (fin) course(a.clone().setY(.17), q.id);
+    let prec = 0; jeu.forEach((q, i) => {
+      const a = terrain(q.x, q.y, q.g === 'touche' ? 2.1 : .17), der = i === jeu.length - 1; if (fin) course(a.clone().setY(.17), q.id, jeu[i - 1], prec);
       let z = terrain(q.x2, q.y2); const d = z.distanceTo(S); if (der && (d < 2.5 || tete || csc)) z = S.clone();
       /* Ballon dévié ou resté en l'air : il file jusqu'au joueur suivant, personne ne le porte */
       if (q.libre) {
         const n = jeu[i + 1], but = n ? terrain(n.x, n.y) : S.clone(), haut = q.g === 'centre' || q.g === 'corner', p = q.via && terrain(q.via.x, q.via.y, haut ? 1.7 : .5);
-        if (p && p.distanceTo(but) > 1.5 && p.distanceTo(a) > 1.5) { const u = a.distanceTo(p), w = p.distanceTo(but); aller(a, p, borne(u / 19, .3, 1.6), { p: q, h: haut ? max(.8, u * .08) : 0, devie: true }); if (q.via.adv) contre = { t: T1, p: p.clone().setY(0), no: q.via.no, nom: q.via.nom, id: q.via.id }; aller(p, but, borne(w / 16, .35, 1.7), { libre: true, h: haut ? max(.6, w * .09) : w > 12 ? 1 : .2 }); }
+        if (p && p.distanceTo(but) > 1.5 && p.distanceTo(a) > 1.5) { const u = a.distanceTo(p), w = p.distanceTo(but); aller(a, p, borne(u / 19, .3, 1.6), { p: q, h: haut ? max(.8, u * .08) : 0, devie: true }); if (q.via.adv) contre = { t: T1, p: p.clone().setY(0), no: q.via.no, nom: q.via.nom, id: q.via.id }; if (q.course) { fin = p.clone().setY(.17); prec = u / 19; voir(q); if (!n) course(S, id, { ...q, dt: q.via.s + .3 }); else q.dt = q.via.s + .3; return; } aller(p, but, borne(w / 16, .35, 1.7), { libre: true, h: haut ? max(.6, w * .09) : w > 12 ? 1 : .2 }); }
         else { const u = a.distanceTo(but); aller(a, but, borne(u / 18, .4, 2.1), { p: q, h: haut ? max(1.6, u * .11) : u > 24 ? u * .12 : 0 }); }
-        fin = but.clone().setY(.17); return;
+        fin = but.clone().setY(.17); prec = 9; voir(q); return;
       }
-      const l = a.distanceTo(z); aller(a, z, borne(l / 19, .34, 2.1), { p: q, h: q.g === 'tir' ? .3 : q.g === 'centre' ? max(1.4, l * .1) : der && tete ? max(1.6, l * .11) : l > 24 ? l * .12 : 0 }); fin = z.clone().setY(.17);
+      /* Passe décisive arrivée bien avant le tir, sans lieu de contrôle connu : contrôle court illustré, dans l'axe de la passe */
+      const attente = q.dt - a.distanceTo(S) / 19; if (der && !tete && !csc && q.g !== 'tir' && q.dt && z.distanceTo(S) < .3 && attente > 1.2) z.addScaledVector(a.clone().sub(S).setY(0).normalize(), min(3, attente * 1.1));
+      const l = a.distanceTo(z); aller(a, z, borne(l / 19, .34, 2.1), { p: q, h: q.g === 'tir' ? .3 : q.g === 'centre' || q.g === 'corner' ? max(1.4, l * .1) : der && tete ? max(1.6, l * .11) : l > 24 ? l * .12 : 0 }); fin = z.clone().setY(.17); prec = l / 19; voir(q);
     });
-    if (L[L.length - 1].b.distanceTo(S) > .3) course(S, id);
+    if (L[L.length - 1].b.distanceTo(S) > .3) course(S, id, jeu[jeu.length - 1], prec);
   } else if (!pen) {
     const corner = geste.includes('k'), O = corner ? new V3(52, .17, cote * 33.5) : csc ? new V3(borne(S.x + 1, 30, 48), .17, S.z + (S.z > 0 ? -1 : 1) * 19) : b.passe ? new V3(S.x - (tete ? 9 : 17), .17, S.z * .55 + (tete ? cote * 16 : 0)) : new V3(S.x - 9, .17, S.z * .8), l = O.distanceTo(S);
     aller(O, S, solo ? 1.2 : borne(l / 17, .8, 1.7), solo ? { id } : { p: { id: 'passeur', nom: '' }, h: tete || corner ? 3.2 : 0 });
   }
   const dist = S.distanceTo(E), T2 = T1 + (csc ? borne(dist / 16, .42, 1.3) : borne(dist / 24, .34, 1.05)), O = L[0]?.a || S, J = [];
-  const mk = (tenue, p, o = {}, x = {}) => { const G = silhouette({ tenue, ...o }, peindre); G.position.copy(p).setY(0); figur.add(G); const j = { G, p0: p.clone().setY(0), p1: p.clone().setY(0), v: 0, ...x }; J.push(j); return j; };
+  const mk = (tenue, p, o = {}, x = {}) => { const G = silhouette({ tenue, ...o }, peindre); G.position.copy(p).setY(0); figur.add(G); const j = { G, adv: tenue === k2, p0: p.clone().setY(0), p1: p.clone().setY(0), v: 0, ...x }; J.push(j); return j; };
+  const seul = !csc && !tete && L.length > 1 && L[L.length - 1].id === id && L[L.length - 1].a.distanceTo(S) > 5;   // le tireur arrive balle au pied
   /* Contre son camp : le défenseur revient vers son but et tend la jambe face au ballon qui arrive ; il ne regarde pas son but. face : son orientation au contact */
   const arrive = csc ? L[L.length - 1].b.clone().sub(L[L.length - 1].a).setY(0).normalize() : null, repli = csc ? new V3(.9, 0, -.45 * (sign(arrive.z) || 1)).normalize() : null, face = csc ? repli.clone().multiplyScalar(.45).sub(arrive).setY(0).normalize() : avant, pose = csc ? tete ? .2 : .72 : .42;
   /* Joueurs de l'action : des rendez-vous [temps, lieu] tirés du trajet du ballon */
@@ -499,18 +507,37 @@ function rejouer(b, k1, k2) {
   }
   if (contre) { const p = contre.p, d = new V3(1.2, 0, sign(p.z) * -3), K = [[0, p.clone().add(d)], [max(.1, contre.t - .7), p.clone().add(d)], [contre.t, p], [contre.t + 1.2, p.clone().add(new V3(1.5, 0, 0))]]; mk(k2, K[0][1], { id: c2, no: contre.no, cle: contre.nom || 'contre' }, { K, F: [[contre.t, 'tacle']] }); }
   const GK = [loin3(k1[0], '8ef0d2') < 120 ? 'f08a3c' : '8ef0d2', '16161a', 'u', '16161a'], g = mk(GK, new V3(51.4, 0, borne((S.z + (O.z - S.z) * .3) * .16, -1.8, 1.8)), { gardien: true, no: csG && b.but.no || '1', cle: csG ? b.but.nom : 'gardien' + c2 }); g.gardien = true; g.p1 = new V3(51.2, 0, mel(borne(S.z * .16, -1.8, 1.8), E.z, .55)); g.pm = new V3(51.4, 0, borne(S.z * .16, -1.8, 1.8)); g.cz = sign(E.z - g.pm.z) || 1;
+  /* Gardien : ESPN ne dit rien de lui. Sur penalty, et tant que l'action est provisoire (sobre), il reste sur sa ligne en silhouette transparente : on ne montre pas un plongeon qu'on ne connaît pas.
+     Sinon il s'avance, réagit et reste battu : sur 84 vrais buts, il ne plongeait pas une fois sur deux et partait souvent du mauvais côté. Tir repoussé juste avant : il est là où il a fait l'arrêt. */
+  if ((pen || b.sobre) && !csG) { g.fantome = true; g.plonge = false; g.p0 = new V3(52, 0, 0); g.pm = g.p0.clone(); g.p1 = g.p0.clone(); voiler(g.G); }
+  else if (!csG) {
+    const m = S.distanceTo(new V3(52.5, S.y, 0)), av = min(m * .45, (m < 10 ? 2.4 : m < 20 ? 4 : 3.4) + (seul ? 1.2 : 0)), but0 = new V3(52.5, 0, 0), par = jeu[jeu.length - 1]?.arret;
+    g.pm = but0.clone().add(S.clone().setY(0).sub(but0).normalize().multiplyScalar(max(1, av))); g.pm.z = borne(g.pm.z, -3.2, 3.2); if (par) { const p = terrain(par.x, par.y).setY(0); g.p0 = p; g.pm.lerp(p, .7); }
+    g.plonge = false; g.cz = sign(E.z - g.pm.z) || 1; g.p1 = g.pm.clone().add(new V3(0, 0, borne((E.z - g.pm.z) * .3, -.6, .6)));
+  }
   if (csG) { but = g; g.pm = S.clone().addScaledVector(arrive, .3).setY(0); g.pm.x = min(g.pm.x, 51.2); g.p1 = g.pm.clone().add(new V3(.35, 0, (E.z - g.pm.z) * .25)); g.act = [[T1 - .9, 99]]; if (b.but.nom) { g.tag = pastille(b.but.no, b.but.nom); figur.add(g.tag); } }
   /* Les autres sont illustrés : ils glissent avec le jeu, sans se trouver sur le chemin du ballon */
-  const nb = pen ? 5 : 6, libre = p => { for (let n = 0; n < 6; n++) for (const s of [...L, { a: S, b: E }]) { const d = s.b.clone().sub(s.a).setY(0), l = d.lengthSq() || 1, u = borne(((p.x - s.a.x) * d.x + (p.z - s.a.z) * d.z) / l, 0, 1), dx = p.x - s.a.x - d.x * u, dz = p.z - s.a.z - d.z * u, e = hypot(dx, dz); if (e < 1.15) { const k = (1.3 - e) / (e || 1); p.x += (e ? dx : 0) * k; p.z += (e ? dz : 1) * k; } if (csc) { const dx = p.x - S.x, dz = p.z - S.z, e = hypot(dx, dz); if (e < 3.4) { p.x += (e ? dx / e : 0) * (3.5 - e); p.z += (e ? dz / e : 1) * (3.5 - e); } } } return p; };
+  /* Vrais adversaires (tacle, duel aérien, ballon contré) : à leur place réelle, au bon moment */
+  const pris = new Set([contre?.id, ...Q.keys()]); let ici = contre && contre.p.x > 36 && abs(contre.p.z) < 20 ? 1 : 0;
+  for (const v of vrais.slice(-3)) {
+    if (pris.has(v.id)) continue; pris.add(v.id); const p = v.p.clone().add(new V3(.8, 0, v.p.z > 0 ? -.5 : .5)), z = p.clone().add(new V3(2.4, 0, sign(p.z) * -1.6)); if (p.x > 36 && abs(p.z) < 20) ici++;
+    mk(k2, z, { id: c2, no: v.no, nom: v.nom, cle: v.nom || v.id }, { K: [[0, z], [max(.1, v.t - .5), z], [v.t + .1, p], [v.t + 1.4, p.clone().add(new V3(1.2, 0, 0))]], F: [], act: [] });
+  }
+  /* Combien de défenseurs dans la surface : moyennes relevées sur 84 vrais buts (8 sur corner, 4 en contre, 5 sinon) */
+  const cpa = geste.includes('k') || jeu.slice(-2).some(q => q.g === 'corner' || q.g === 'coup'), contreAtt = !cpa && jeu.length && (jeu[0].x < 50 || jeu[jeu.length - 1].x < 55), nd = pen ? 3 : max(1, (cpa ? 8 : contreAtt ? 4 : 5) - ici), nb = b.sobre ? 0 : pen ? 5 : nd + (cpa ? 3 : 2), libre = p => { for (let n = 0; n < 6; n++) for (const s of [...L, { a: S, b: E }]) { const d = s.b.clone().sub(s.a).setY(0), l = d.lengthSq() || 1, u = borne(((p.x - s.a.x) * d.x + (p.z - s.a.z) * d.z) / l, 0, 1), dx = p.x - s.a.x - d.x * u, dz = p.z - s.a.z - d.z * u, e = hypot(dx, dz); if (e < 1.15) { const k = (1.3 - e) / (e || 1); p.x += (e ? dx : 0) * k; p.z += (e ? dz : 1) * k; } if (csc) { const dx = p.x - S.x, dz = p.z - S.z, e = hypot(dx, dz); if (e < 3.4) { p.x += (e ? dx / e : 0) * (3.5 - e); p.z += (e ? dz / e : 1) * (3.5 - e); } } } return p; };
   for (let i = 0; i < nb; i++) {
-    const p = pen ? new V3(34.5 + r() * 1.2, 0, -10 + i * 4) : libre(new V3(borne(S.x + 1.8 + r() * 6 - i * 1.3, 18, 49.5), 0, borne(S.z + (i % 2 ? 1 : -1) * (2 + r() * 9), -28, 28))), ami = i % 3 === 2, n = String(2 + floor(r() * 26));
-    const d = mk(ami ? k1 : k2, pen ? p : p.clone().add(new V3(borne((O.x - S.x) * .4, -16, 0) - 3 - r() * 4, 0, borne((O.z - S.z) * .3, -9, 9) + (r() - .5) * 4)), { id: ami ? c1 : c2, no: n, cle: 'x' + b.graine + i }); d.p1 = pen ? p.clone().add(new V3(2, 0, 0)) : p;
+    const ami = pen ? i % 3 === 2 : i >= nd, cote2 = i % 2 ? 1 : -1, n = String(2 + floor(r() * 26));
+    /* Le premier marque le tireur de près, côté but ; les autres occupent la surface */
+    const p = pen ? new V3(34.5 + r() * 1.2, 0, -10 + i * 4) : libre(!i && !csc ? S.clone().setY(0).addScaledVector(avant, .5).add(new V3(-avant.z * 1.3 * cote, 0, avant.x * 1.3 * cote)) : ami ? new V3(borne(S.x - 2 - r() * 6, 18, 49), 0, borne(S.z + cote2 * (4 + r() * 8), -28, 28)) : new V3(cpa ? 42 + r() * 8 : borne(39 + r() * 10, 37.5, 49.8), 0, cpa ? -8 + r() * 16 : borne(S.z * .45 + cote2 * (2 + r() * 8), -18, 18)));
+    const d = mk(ami ? k1 : k2, pen ? p : p.clone().add(new V3(borne((O.x - S.x) * .4, -16, 0) * (cpa ? .1 : 1) - (cpa ? .5 : 3) - r() * (cpa ? 1.5 : 4), 0, cpa ? (r() - .5) * 3 : borne((O.z - S.z) * .3, -9, 9) + (r() - .5) * 4)), { id: ami ? c1 : c2, no: n, cle: 'x' + b.graine + i }); d.p1 = pen ? p.clone().add(new V3(2, 0, 0)) : p;
   }
   action = { t: 0, T1, T2, S, E, O, L, J, but, solo, pen, tete, csc, face: Math.atan2(face.x, face.z), pied: geste[0] === 'G' ? 0 : 1, k1, dist, reel, fini: false, arc: tete ? .15 : dist > 22 ? .9 : .2 };
   const cc = k1.slice(0, 2).map(c => new THREE.Color('#' + c)); cc.push(new THREE.Color('#2f6bff'), new THREE.Color('#ffffff')); confD.length = 0;
   for (let i = 0; i < NC; i++) { conf.setColorAt(i, cc[i % 4]); confD.push({ x: 52 + r() * 4, y: r() * 2, z: (i % 2 ? 1 : -1) * (5 + r() * 5), vx: -3 - r() * 9, vy: 9 + r() * 9, vz: -(i % 2 ? 1 : -1) * r() * 7, r: r() * 6, w: 3 + r() * 6 }); } conf.instanceColor.needsUpdate = true;
   trait.visible = ballon.visible = omb.visible = true; oeil.vit = 9; hist.length = 0; placerCamAction(true); reveil(); return { reel, duree: T2 + 3.6 };
 }
+/* Silhouette transparente, sans ombre : la personne était là, sa position exacte n'est pas connue */
+function voiler(G) { G.traverse(o => { if (!o.isMesh) return; if (o.material.isMeshStandardMaterial) Object.assign(o.material, { transparent: true, opacity: .32, depthWrite: false }); else o.visible = false; }); }
 const loin3 = (a, b) => hypot(...[0, 2, 4].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
 function balleA(t, A, v) {
   if (t < A.T1) {
@@ -531,7 +558,7 @@ function jouerAction(dt) {
   const fete = A.t - A.T2; if (fete > 0 && !A.cri) { A.cri = true; clameur(); }
   for (const j of A.J) {
     const G = j.G, p = G.position, ax = p.x, az = p.z, lisse = 1 - Math.exp(-d * 10);
-    if (j.gardien) { const g = doux((A.t - A.T1 - (A.csc && !j.tag ? .3 : .05)) / max(.3, A.T2 - A.T1)) * (j.tag ? 1 - doux((fete - .5) / .7) : 1); p.lerpVectors(j.p0, j.pm, doux(A.t / A.T1)); if (g) p.lerpVectors(j.pm, j.p1, g); plonger(G, g, -j.cz); G.rotation.set(0, -PI / 2, 0); G.rotateZ(j.cz * -g * 1.12); p.y = sin(g * PI) * .35 + g * .16; if (j.tag) { if (fete > .9) regretter(G, fete - .9); suivreTag(j, A); } continue; }
+    if (j.gardien) { const g = doux((A.t - A.T1 - (A.csc && !j.tag ? .3 : .05)) / max(.3, A.T2 - A.T1)) * (j.plonge === false ? .28 : 1) * (j.tag ? 1 - doux((fete - .5) / .7) : 1); if (j.fantome) { G.rotation.set(0, -PI / 2, 0); continue; } p.lerpVectors(j.p0, j.pm, doux(A.t / A.T1)); if (g) p.lerpVectors(j.pm, j.p1, j.plonge === false ? g / .28 : g); plonger(G, g, -j.cz); G.rotation.set(0, -PI / 2, 0); G.rotateZ(j.cz * -g * 1.12); p.y = sin(g * PI) * .35 + g * .16; if (j.tag) { if (fete > .9) regretter(G, fete - .9); suivreTag(j, A); } continue; }
     if (j.buteur && !A.csc && fete >= .25) { p.x += (44 - p.x) * d * .9; p.z += (sign(A.S.z || 1) * 26 - p.z) * d * .55; }
     else if (j.K) p.lerp(lieu(j.K, A.t + (d ? .1 : 0), _k), A.t < .06 ? 1 : lisse);
     else p.lerpVectors(j.p0, j.p1, doux(A.t / A.T1));

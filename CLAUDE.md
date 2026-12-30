@@ -15,6 +15,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - `joueurs.js` : effectifs, fiche et classements des joueurs, duel, stats et tirs d'un match, questions sur un club. Les écrans sont dans `app.js`
 - `europe.js` : les sept championnats sans favori, une ligne par club (nom, classement relevé, maillot aux couleurs traditionnelles). Leurs matchs se chargent à l'ouverture (`suivre` dans `donnees.js`)
 - `coupes.js` : coupe de Belgique (absente d'ESPN : relevé embarqué, puis TheSportsDB, au plus 30 appels par minute), logos des petits clubs et des compétitions
+- `robot/videos.mjs` : robot lancé par GitHub toutes les 30 minutes (`.github/workflows/videos.yml`). Il lit les flux publics des chaînes YouTube officielles (sans clé) et les scores d'ESPN, et écrit `videos.json` sur la branche `videos`, relu par l'app (`chargerVideos`). `robot/depart.json` : 33 résumés vérifiés à la main. Test : `node robot/test.mjs`
 - `icone-*.png`, `manifest.webmanifest` : icône et nom « 90 » sur l'écran d'accueil
 
 ## Règles
@@ -34,6 +35,10 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27 (couleurs traditionnelles seulement pour les clubs d'`europe.js`), sans sponsor ni marque.
 - Buts en 3D : `suiteDuBut` (`donnees.js`) lit le relevé complet d'ESPN (`…/competitions/{id}/plays`, environ 1 500 gestes) et garde jusqu'à quatre ballons avant le tir, avec départ, arrivée, nom et numéro. `rejouer` (`monde.js`) suit ces positions. Entre deux gestes, ne jamais combler un trou par une course : si un adversaire a touché le ballon ou si la course est trop rapide pour être vraie, c'est le ballon qui voyage (`libre`, `via`). Les touches courtes d'un coéquipier (`ball-touch`, `blocked-pass` : remise, rebond, passe contrée) comptent comme un ballon (`g: 'relais'`) : ESPN n'en donne que le lieu, elles vont donc au geste suivant. Mesuré le 29 décembre 2026 : ESPN publie ces gestes par paquets, avec quelques minutes de retard, puis les corrige ; l'action est relue toutes les 30 s et n'est définitive (`definitif`) que six heures après le coup d'envoi. D'ici là, une pastille « Avant-première » (`pastilleBut`) le dit au-dessus du but. But contre son camp (`csc`) : le buteur porte le maillot de son équipe, pas celui de l'équipe qui marque. Il revient vers son but et touche le ballon sans le vouloir (`devier`, ou `teter`), puis se prend la tête et tombe à genoux (`regretter`) ; ni fête ni confettis. Si le gardien est en cause, c'est lui qui est montré. Vide en Pro League et Serie B : la passe est alors illustrée dans l'axe, sans côté, et `sourceBut` le dit. Peau, cheveux et chaussures sont tirés au hasard d'après le nom, jamais présentés comme réels.
+- Action provisoire (moins de six heures après le coup d'envoi) : `rejouer` reçoit `sobre`. On ne montre que ce qui est connu : ballon, passeurs, buteur, vrais adversaires en duel. Ni défenseurs au hasard, ni plongeon. Penalty et mode sobre : gardien sur sa ligne, en silhouette transparente (`voiler`).
+- Ensuite, défenseurs illustrés d'après des moyennes mesurées sur 84 vrais buts : 8 sur corner, 4 en contre, 5 sinon ; le gardien s'avance et reste battu sans plonger.
+- Courses balle au pied : les horaires d'ESPN sont arrondis à la seconde, `lireSuite` garde donc une seconde de marge avant de refuser une course (`course`). Dribbles dans `pas`, temps réel dans `dt`, vraie place des adversaires dans `duels`, lieu d'un arrêt avant rebond dans `arret`.
+- Vraie vidéo : dès qu'un résumé est trouvé, son bouton passe devant « Rejouer » et « Les buts ». Sinon, un lien vers une recherche YouTube (Premier League, Eredivisie, coupes : pas de chaîne suivie). On ouvre le résumé au début : la seconde du but n'est pas connue.
 - Ne jamais inventer une donnée. Si ESPN ne donne pas la position d'un tir, l'écran dit que l'action est illustrée.
 - iPhone, écran d'accueil : barre d'état en `default`. Avec `black-translucent`, iOS laisse en bas une bande où rien ne se dessine. Le style est lu à l'ajout de l'icône.
 
@@ -42,4 +47,5 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 2. Tester la fluidité sur un vrai iPhone.
 3. Taille des noms des remplaçants sur le terrain.
 4. Vrais modèles 2026-27 pour les clubs d'`europe.js`, à commencer par les plus connus.
-5. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.
+5. Vérifier les buts 3D (version 21) sur des buts jamais utilisés pour le réglage.
+6. Détailler d'autres stades que San Siro, Easi Arena et Renzo Barbera.

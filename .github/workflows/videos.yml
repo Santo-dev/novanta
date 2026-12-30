@@ -1,0 +1,31 @@
+name: Résumés vidéo
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  push:
+    branches: [main]
+    paths: ['robot/**', '.github/workflows/videos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: videos
+jobs:
+  chercher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reprendre la liste actuelle
+        run: mkdir sortie && (git fetch -q origin videos && git show FETCH_HEAD:videos.json > sortie/videos.json || rm -f sortie/videos.json)
+      - name: Chercher les résumés
+        run: |
+          cp sortie/videos.json /tmp/avant.json 2>/dev/null || true
+          node robot/videos.mjs sortie/videos.json
+      - name: Enregistrer s'il y a du nouveau
+        env:
+          JETON: ${{ github.token }}
+        run: |
+          cmp -s sortie/videos.json /tmp/avant.json && exit 0
+          cd sortie && git init -q && git add videos.json
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Résumés vidéo"
+          git push -qf "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}" HEAD:videos
