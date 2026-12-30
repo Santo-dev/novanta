@@ -183,6 +183,18 @@ export function frapper(G, d, jambe, force = 1) {
 export function feter(G, t) {
   const O = G.userData.O, k = doux(t / .4), l = .5 + .5 * sin(t * 3.2); for (const s of [0, 1]) { const S = s ? -1 : 1; O[BR[s]].rotation.set(mel(O[BR[s]].rotation.x, -.25, k), 0, S * mel(.2, 1.75 + (s ? l * .7 : 0), k)); O[AB[s]].rotation.set(mel(O[AB[s]].rotation.x, -.3 - (s ? l * .6 : 0), k), 0, 0); } O[TETE].rotation.x = -.25 * k;
 }
+/* Ballon dévié sans le vouloir : jambe tendue vers lui, buste en arrière, bras écartés. d = temps par rapport au contact */
+export function devier(G, d, jambe) {
+  if (d < -.32 || d > .5) return; const O = G.userData.O, k = d < 0 ? doux((d + .32) / .26) : 1 - doux((d - .12) / .38), s = jambe ? -1 : 1, m = (o, x, y = 0, z = 0) => { o.rotation.x = mel(o.rotation.x, x, k); o.rotation.y = mel(o.rotation.y, y, k); o.rotation.z = mel(o.rotation.z, z, k); };
+  m(O[CU[jambe]], -1.02, 0, s * .22); m(O[TI[jambe]], .1); m(O[PI_[jambe]], -.35); m(O[CU[1 - jambe]], -.3, 0, -s * .12); m(O[TI[1 - jambe]], .95); m(O[PI_[1 - jambe]], -.4);
+  m(O[TORSE], -.24, s * .15, s * .1); m(O[TETE], .3); for (const q of [0, 1]) { m(O[BR[q]], -.35, 0, (q ? -1 : 1) * 1.25); m(O[AB[q]], -.4); } O[BASSIN].position.y = mel(O[BASSIN].position.y, .84, k);
+}
+/* Déception : mains sur la tête, puis à genoux, tête basse */
+export function regretter(G, t) {
+  const O = G.userData.O, k = doux(t / .5), g = doux((t - 1.15) / .65), r = sin(t * 2.2) * .03;
+  for (const s of [0, 1]) { const S = s ? -1 : 1; O[BR[s]].rotation.set(mel(O[BR[s]].rotation.x, mel(-2.55, -2.25, g), k), 0, mel(O[BR[s]].rotation.z, S * .5, k)); O[AB[s]].rotation.set(mel(O[AB[s]].rotation.x, -2.05, k), 0, mel(0, S * -.75, k)); O[CU[s]].rotation.set(mel(O[CU[s]].rotation.x, .02, g), 0, S * .1); O[TI[s]].rotation.x = mel(O[TI[s]].rotation.x, 1.5, g); O[PI_[s]].rotation.x = mel(O[PI_[s]].rotation.x, .9, g); }
+  O[BASSIN].position.y = mel(O[BASSIN].position.y, .5, g); O[TORSE].rotation.x = mel(O[TORSE].rotation.x, mel(.12, .42, g) + r, k); O[TETE].rotation.x = mel(O[TETE].rotation.x, mel(.25, .5, g), k);
+}
 /* Tête : le corps s'arque puis bascule */
 export function teter(G, d) { if (abs(d) > .4) return; const O = G.userData.O, k = doux(1 - abs(d) / .4), a = d < 0 ? -.3 : .35; O[TORSE].rotation.x = mel(O[TORSE].rotation.x, a, k); O[TETE].rotation.x = mel(O[TETE].rotation.x, a * .9, k); for (const s of [0, 1]) { O[BR[s]].rotation.z = mel(O[BR[s]].rotation.z, (s ? -1 : 1) * .9, k); O[TI[s]].rotation.x = mel(O[TI[s]].rotation.x, .9, k); } }
 /* Gardien : c = côté du plongeon dans son repère (1 gauche, -1 droite), g = 0 à 1 */

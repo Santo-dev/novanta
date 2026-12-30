@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=18';
+import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=19';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;
@@ -450,22 +450,23 @@ const NC = 260, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.2, .3), 
    Avec jeu, le ballon suit les positions d'ESPN, passe après passe. Sans jeu, une passe est illustrée dans l'axe : on ne laisse pas croire qu'on connaît le côté. */
 const terrain = (x, y, h = .17) => new V3(borne((x / 100 - .5) * 105, -52.3, 52.3), h, borne(-(y / 100 - .5) * 68, -33.8, 33.8));
 function rejouer(b, k1, k2) {
-  viderFigur(); const r = hasard(b.graine), reel = !!b.tir, pen = b.type === 'P', geste = b.tir?.[3] || (r() > .8 ? 'T' : 'D') + 'mb'[floor(r() * 2)], [c1, c2] = b.clubs || [];
-  const t = b.tir || (pen ? [88.5, 50, 46 + r() * 8] : [85 + r() * 10, 38 + r() * 24, 46 + r() * 8]), tete = geste[0] === 'T';
+  viderFigur(); const r = hasard(b.graine), reel = !!b.tir, pen = b.type === 'P', geste = b.tir?.[3] || (r() > .8 ? 'T' : 'D') + 'mb'[floor(r() * 2)], [c1, c2] = b.clubs || [], csc = b.type === 'O', csG = csc && !!b.but?.gardien;   // csc : le buteur joue pour l'autre équipe (k2, c2)
+  let t = b.tir || (pen ? [88.5, 50, 46 + r() * 8] : [85 + r() * 10, 38 + r() * 24, 46 + r() * 8]), tete = geste[0] === 'T';
+  if (csc && t[0] < 50) t = [100 - t[0], 100 - t[1], ...t.slice(2)];
   const S = terrain(t[0], t[1], tete ? 1.85 : .17), E = new V3(52.5, t[4] != null ? borne(t[4], .17, 2.25) : geste.includes('h') ? 2.02 : geste.includes('b') ? .3 : 1.05, borne(-(t[2] / 100 - .5) * 68, -3.4, 3.4));
   if (pen) S.set(41.5, .17, 0); S.x = min(S.x, 50.6);
-  const avant = new V3(E.x - S.x, 0, E.z - S.z).normalize(), jeu = pen ? [] : b.jeu || [], cote = S.z >= 0 ? 1 : -1, id = b.but?.id || 'buteur', solo = !jeu.length && !b.passe && !geste.includes('k') && !pen;
+  const avant = new V3(E.x - S.x, 0, E.z - S.z).normalize(), jeu = pen ? [] : b.jeu || [], cote = S.z >= 0 ? 1 : -1, id = b.but?.id || 'buteur', solo = !csc && !jeu.length && !b.passe && !geste.includes('k') && !pen;
   /* Trajet du ballon : passes (p) et courses balle au pied */
   const L = []; let T1 = pen ? 1.5 : .7, fin = null, contre = null; const aller = (a, z, d, o = {}) => { L.push({ a: a.clone(), b: z.clone(), t0: T1, t1: T1 += d, h: 0, ...o }); };
   const course = (z, id) => { const d = fin.distanceTo(z); if (d > .4) aller(fin, z, borne(d / 8.5, .16, 2.4), { id }); else T1 += .1; };
   if (jeu.length) {
     jeu.forEach((q, i) => {
       const a = terrain(q.x, q.y, q.g === 'touche' ? 2.1 : .17), der = i === jeu.length - 1; if (fin) course(a.clone().setY(.17), q.id);
-      let z = terrain(q.x2, q.y2); const d = z.distanceTo(S); if (der && (d < 2.5 || tete)) z = S.clone();
+      let z = terrain(q.x2, q.y2); const d = z.distanceTo(S); if (der && (d < 2.5 || tete || csc)) z = S.clone();
       /* Ballon dévié ou resté en l'air : il file jusqu'au joueur suivant, personne ne le porte */
       if (q.libre) {
         const n = jeu[i + 1], but = n ? terrain(n.x, n.y) : S.clone(), haut = q.g === 'centre' || q.g === 'corner', p = q.via && terrain(q.via.x, q.via.y, haut ? 1.7 : .5);
-        if (p && p.distanceTo(but) > 1.5 && p.distanceTo(a) > 1.5) { const u = a.distanceTo(p), w = p.distanceTo(but); aller(a, p, borne(u / 19, .3, 1.6), { p: q, h: haut ? max(.8, u * .08) : 0, devie: true }); if (q.via.adv) contre = { t: T1, p: p.clone().setY(0), no: q.via.no, nom: q.via.nom }; aller(p, but, borne(w / 16, .35, 1.7), { libre: true, h: haut ? max(.6, w * .09) : w > 12 ? 1 : .2 }); }
+        if (p && p.distanceTo(but) > 1.5 && p.distanceTo(a) > 1.5) { const u = a.distanceTo(p), w = p.distanceTo(but); aller(a, p, borne(u / 19, .3, 1.6), { p: q, h: haut ? max(.8, u * .08) : 0, devie: true }); if (q.via.adv) contre = { t: T1, p: p.clone().setY(0), no: q.via.no, nom: q.via.nom, id: q.via.id }; aller(p, but, borne(w / 16, .35, 1.7), { libre: true, h: haut ? max(.6, w * .09) : w > 12 ? 1 : .2 }); }
         else { const u = a.distanceTo(but); aller(a, but, borne(u / 18, .4, 2.1), { p: q, h: haut ? max(1.6, u * .11) : u > 24 ? u * .12 : 0 }); }
         fin = but.clone().setY(.17); return;
       }
@@ -473,35 +474,38 @@ function rejouer(b, k1, k2) {
     });
     if (L[L.length - 1].b.distanceTo(S) > .3) course(S, id);
   } else if (!pen) {
-    const corner = geste.includes('k'), O = corner ? new V3(52, .17, cote * 33.5) : b.passe ? new V3(S.x - (tete ? 9 : 17), .17, S.z * .55 + (tete ? cote * 16 : 0)) : new V3(S.x - 9, .17, S.z * .8), l = O.distanceTo(S);
+    const corner = geste.includes('k'), O = corner ? new V3(52, .17, cote * 33.5) : csc ? new V3(borne(S.x + 1, 30, 48), .17, S.z + (S.z > 0 ? -1 : 1) * 19) : b.passe ? new V3(S.x - (tete ? 9 : 17), .17, S.z * .55 + (tete ? cote * 16 : 0)) : new V3(S.x - 9, .17, S.z * .8), l = O.distanceTo(S);
     aller(O, S, solo ? 1.2 : borne(l / 17, .8, 1.7), solo ? { id } : { p: { id: 'passeur', nom: '' }, h: tete || corner ? 3.2 : 0 });
   }
-  const dist = S.distanceTo(E), T2 = T1 + borne(dist / 24, .34, 1.05), O = L[0]?.a || S, J = [];
+  const dist = S.distanceTo(E), T2 = T1 + (csc ? borne(dist / 16, .42, 1.3) : borne(dist / 24, .34, 1.05)), O = L[0]?.a || S, J = [];
   const mk = (tenue, p, o = {}, x = {}) => { const G = silhouette({ tenue, ...o }, peindre); G.position.copy(p).setY(0); figur.add(G); const j = { G, p0: p.clone().setY(0), p1: p.clone().setY(0), v: 0, ...x }; J.push(j); return j; };
+  /* Contre son camp : le défenseur revient vers son but et tend la jambe face au ballon qui arrive ; il ne regarde pas son but. face : son orientation au contact */
+  const arrive = csc ? L[L.length - 1].b.clone().sub(L[L.length - 1].a).setY(0).normalize() : null, repli = csc ? new V3(.9, 0, -.45 * (sign(arrive.z) || 1)).normalize() : null, face = csc ? repli.clone().multiplyScalar(.45).sub(arrive).setY(0).normalize() : avant, pose = csc ? tete ? .2 : .72 : .42;
   /* Joueurs de l'action : des rendez-vous [temps, lieu] tirés du trajet du ballon */
-  const Q = new Map(), qui = (i, no, nom) => { if (!Q.has(i)) Q.set(i, { no, nom, K: [], F: [], act: [] }); const q = Q.get(i); q.no ||= no; q.nom ||= nom; return q; };
+  const Q = new Map(), qui = (i, no, nom, camp) => { if (!Q.has(i)) Q.set(i, { no, nom, K: [], F: [], act: [] }); const q = Q.get(i); q.no ||= no; q.nom ||= nom; q.camp ||= camp; return q; };
   L.forEach((s, i) => {
-    const d = s.b.clone().sub(s.a).setY(0).normalize(), pr = L[i + 1], n = pr ? pr.p?.id || pr.id : id, recu = () => qui(n).K.push([s.t1, s.b.clone().addScaledVector(pr ? pr.b.clone().sub(pr.a).setY(0).normalize() : avant, -.42)]);
-    if (s.libre) return recu(); const q = s.p ? qui(s.p.id, s.p.no, s.p.nom) : qui(s.id);
+    const d = s.b.clone().sub(s.a).setY(0).normalize(), pr = L[i + 1], n = pr ? pr.p?.id || pr.id : id, recu = () => qui(n).K.push([s.t1, s.b.clone().addScaledVector(pr ? pr.b.clone().sub(pr.a).setY(0).normalize() : face, pr ? -.42 : -pose)]);
+    if (s.libre) return recu(); const q = s.p ? qui(s.p.id, s.p.no, s.p.nom, s.p.camp) : qui(s.id);
     q.K.push([s.t0, s.a.clone().addScaledVector(d, -.42)]); if (s.p) { q.F.push([s.t0, s.p.g]); q.act.push([s.t0 - .7, s.t0 + .45]); if (!s.devie) recu(); }
     else { q.K.push([s.t1, s.b.clone().addScaledVector(d, -.42)]); q.act.push([s.t0 - .2, s.t1 + .3]); }
   });
-  { const q = qui(id, b.but?.no, b.but?.nom); q.K.push([T1, S.clone().addScaledVector(avant, -.42)]); q.act.push([T1 - .8, 99]); if (pen) q.K.unshift([.5, S.clone().addScaledVector(avant, -5)]); }
-  let but; for (const [i, q] of Q) {
-    q.K.sort((a, z) => a[0] - z[0]); const [t0, p0] = q.K[0], d = i === id ? avant : new V3(.95, 0, sign(p0.z) * -.3), fixe = ['touche', 'corner', 'coup'].includes(q.F[0]?.[1]) && q.F[0][0] === t0;
+  { const q = qui(id, b.but?.no, b.but?.nom); if (contre && contre.id === id) { q.K.push([contre.t, contre.p.clone()]); contre = null; } q.K.push([T1, S.clone().addScaledVector(face, -pose)]); if (csc) q.K.push([T1 + .7, S.clone().addScaledVector(face, -pose).addScaledVector(repli, .8)]); q.act.push([T1 - .8, 99]); if (pen) q.K.unshift([.5, S.clone().addScaledVector(avant, -5)]); }
+  let but; for (const [i, q] of Q) { if (csG && i === id) continue;
+    q.K.sort((a, z) => a[0] - z[0]); const [t0, p0] = q.K[0], d = i === id ? repli || avant : new V3(.95, 0, sign(p0.z) * -.3), fixe = ['touche', 'corner', 'coup'].includes(q.F[0]?.[1]) && q.F[0][0] === t0;
     if (t0 > .05 && !pen) { const p = p0.clone().addScaledVector(d, -min(fixe ? 1.6 : 6, t0 * 4)); q.K.unshift([0, p]); if (t0 > 2.2) q.K.splice(1, 0, [t0 - 1.6, p.clone()]); } const [tn, pn] = q.K[q.K.length - 1]; if (i !== id) q.K.push([tn + 1.6, new V3(min(47, pn.x + 6), 0, pn.z * .9)]);
-    for (const k of q.K) k[1].setY(0); const j = mk(k1, q.K[0][1], { id: c1, no: q.no, nom: q.nom, cle: q.nom || b.graine + i }, { K: q.K, F: q.F, act: q.act, buteur: i === id }); if (i === id) but = j;
+    for (const k of q.K) k[1].setY(0); const la = csc && i === id || q.camp, j = mk(la ? k2 : k1, q.K[0][1], { id: la ? c2 : c1, no: q.no, nom: q.nom, cle: q.nom || b.graine + i }, { K: q.K, F: q.F, act: q.act, buteur: i === id }); if (i === id) but = j;
     if (q.nom) { j.tag = pastille(q.no, q.nom); figur.add(j.tag); }
   }
   if (contre) { const p = contre.p, d = new V3(1.2, 0, sign(p.z) * -3), K = [[0, p.clone().add(d)], [max(.1, contre.t - .7), p.clone().add(d)], [contre.t, p], [contre.t + 1.2, p.clone().add(new V3(1.5, 0, 0))]]; mk(k2, K[0][1], { id: c2, no: contre.no, cle: contre.nom || 'contre' }, { K, F: [[contre.t, 'tacle']] }); }
-  const GK = [loin3(k1[0], '8ef0d2') < 120 ? 'f08a3c' : '8ef0d2', '16161a', 'u', '16161a'], g = mk(GK, new V3(51.4, 0, borne((S.z + (O.z - S.z) * .3) * .16, -1.8, 1.8)), { gardien: true, no: '1', cle: 'gardien' + c2 }); g.gardien = true; g.p1 = new V3(51.2, 0, mel(borne(S.z * .16, -1.8, 1.8), E.z, .55)); g.pm = new V3(51.4, 0, borne(S.z * .16, -1.8, 1.8)); g.cz = sign(E.z - g.pm.z) || 1;
+  const GK = [loin3(k1[0], '8ef0d2') < 120 ? 'f08a3c' : '8ef0d2', '16161a', 'u', '16161a'], g = mk(GK, new V3(51.4, 0, borne((S.z + (O.z - S.z) * .3) * .16, -1.8, 1.8)), { gardien: true, no: csG && b.but.no || '1', cle: csG ? b.but.nom : 'gardien' + c2 }); g.gardien = true; g.p1 = new V3(51.2, 0, mel(borne(S.z * .16, -1.8, 1.8), E.z, .55)); g.pm = new V3(51.4, 0, borne(S.z * .16, -1.8, 1.8)); g.cz = sign(E.z - g.pm.z) || 1;
+  if (csG) { but = g; g.pm = S.clone().addScaledVector(arrive, .3).setY(0); g.pm.x = min(g.pm.x, 51.2); g.p1 = g.pm.clone().add(new V3(.35, 0, (E.z - g.pm.z) * .25)); g.act = [[T1 - .9, 99]]; if (b.but.nom) { g.tag = pastille(b.but.no, b.but.nom); figur.add(g.tag); } }
   /* Les autres sont illustrés : ils glissent avec le jeu, sans se trouver sur le chemin du ballon */
-  const nb = pen ? 5 : 6, libre = p => { for (let n = 0; n < 6; n++) for (const s of [...L, { a: S, b: E }]) { const d = s.b.clone().sub(s.a).setY(0), l = d.lengthSq() || 1, u = borne(((p.x - s.a.x) * d.x + (p.z - s.a.z) * d.z) / l, 0, 1), dx = p.x - s.a.x - d.x * u, dz = p.z - s.a.z - d.z * u, e = hypot(dx, dz); if (e < 1.15) { const k = (1.3 - e) / (e || 1); p.x += (e ? dx : 0) * k; p.z += (e ? dz : 1) * k; } } return p; };
+  const nb = pen ? 5 : 6, libre = p => { for (let n = 0; n < 6; n++) for (const s of [...L, { a: S, b: E }]) { const d = s.b.clone().sub(s.a).setY(0), l = d.lengthSq() || 1, u = borne(((p.x - s.a.x) * d.x + (p.z - s.a.z) * d.z) / l, 0, 1), dx = p.x - s.a.x - d.x * u, dz = p.z - s.a.z - d.z * u, e = hypot(dx, dz); if (e < 1.15) { const k = (1.3 - e) / (e || 1); p.x += (e ? dx : 0) * k; p.z += (e ? dz : 1) * k; } if (csc) { const dx = p.x - S.x, dz = p.z - S.z, e = hypot(dx, dz); if (e < 3.4) { p.x += (e ? dx / e : 0) * (3.5 - e); p.z += (e ? dz / e : 1) * (3.5 - e); } } } return p; };
   for (let i = 0; i < nb; i++) {
     const p = pen ? new V3(34.5 + r() * 1.2, 0, -10 + i * 4) : libre(new V3(borne(S.x + 1.8 + r() * 6 - i * 1.3, 18, 49.5), 0, borne(S.z + (i % 2 ? 1 : -1) * (2 + r() * 9), -28, 28))), ami = i % 3 === 2, n = String(2 + floor(r() * 26));
     const d = mk(ami ? k1 : k2, pen ? p : p.clone().add(new V3(borne((O.x - S.x) * .4, -16, 0) - 3 - r() * 4, 0, borne((O.z - S.z) * .3, -9, 9) + (r() - .5) * 4)), { id: ami ? c1 : c2, no: n, cle: 'x' + b.graine + i }); d.p1 = pen ? p.clone().add(new V3(2, 0, 0)) : p;
   }
-  action = { t: 0, T1, T2, S, E, O, L, J, but, solo, pen, tete, pied: geste[0] === 'G' ? 0 : 1, k1, dist, reel, fini: false, arc: tete ? .15 : dist > 22 ? .9 : .2 };
+  action = { t: 0, T1, T2, S, E, O, L, J, but, solo, pen, tete, csc, face: Math.atan2(face.x, face.z), pied: geste[0] === 'G' ? 0 : 1, k1, dist, reel, fini: false, arc: tete ? .15 : dist > 22 ? .9 : .2 };
   const cc = k1.slice(0, 2).map(c => new THREE.Color('#' + c)); cc.push(new THREE.Color('#2f6bff'), new THREE.Color('#ffffff')); confD.length = 0;
   for (let i = 0; i < NC; i++) { conf.setColorAt(i, cc[i % 4]); confD.push({ x: 52 + r() * 4, y: r() * 2, z: (i % 2 ? 1 : -1) * (5 + r() * 5), vx: -3 - r() * 9, vy: 9 + r() * 9, vz: -(i % 2 ? 1 : -1) * r() * 7, r: r() * 6, w: 3 + r() * 6 }); } conf.instanceColor.needsUpdate = true;
   trait.visible = ballon.visible = omb.visible = true; oeil.vit = 9; hist.length = 0; placerCamAction(true); reveil(); return { reel, duree: T2 + 3.6 };
@@ -519,31 +523,33 @@ const bp = new V3(), bq = new V3(), hist = [], _k = new V3();
 function lieu(K, t, v) { if (t <= K[0][0]) return v.copy(K[0][1]); for (let i = 1; i < K.length; i++) if (t < K[i][0]) return v.lerpVectors(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / max(.01, K[i][0] - K[i - 1][0])); return v.copy(K[K.length - 1][1]); }
 const tourner = (a, b, k) => a + (((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI) * k;
 function rythme(A) { const d = A.t - (A.T1 + A.T2) / 2; return A.t < A.T1 - .22 ? 1 : A.t < A.T2 + .12 ? .38 : 1; }
+function suivreTag(j, A) { const p = j.G.position; let o = 0; for (const [a, z] of j.act) o = max(o, min(borne((A.t - a) / .2, 0, 1), borne((z - A.t) / .25, 0, 1))); j.tag.material.opacity = o; j.tag.visible = o > .01 && !(j.buteur && (vue === 'buteur' || vue === 'ballon')); const h = p.distanceTo(cam.position) * Math.tan(cam.fov * PI / 360) * (cadreAspect() < .8 ? .062 : .078); j.tag.scale.set(h * 320 / 72, h, 1); j.tag.position.set(p.x, p.y + 2.05, p.z); }
 function jouerAction(dt) {
   const A = action; if (!A.pause && A.t < A.T2 + 3.8) A.t += dt * rythme(A); else if (!A.fini && !A.pause) { A.fini = true; surFin?.(); }
   const d = A.pause ? 0 : dt * rythme(A); balleA(A.t, A, bp); ballon.position.copy(bp); const v = bp.distanceTo(bq); ballon.rotation.z -= v * 3; ballon.rotation.x += v * 1.2; bq.copy(bp); omb.position.set(bp.x, .03, bp.z); omb.visible = bp.y < 7;
   const fete = A.t - A.T2; if (fete > 0 && !A.cri) { A.cri = true; clameur(); }
   for (const j of A.J) {
     const G = j.G, p = G.position, ax = p.x, az = p.z, lisse = 1 - Math.exp(-d * 10);
-    if (j.gardien) { const g = doux((A.t - A.T1 - .05) / max(.3, A.T2 - A.T1)); p.lerpVectors(j.p0, j.pm, doux(A.t / A.T1)); if (g) p.lerpVectors(j.pm, j.p1, g); plonger(G, g, -j.cz); G.rotation.set(0, -PI / 2, 0); G.rotateZ(j.cz * -g * 1.12); p.y = sin(g * PI) * .35 + g * .16; continue; }
-    if (j.buteur && fete >= .25) { p.x += (44 - p.x) * d * .9; p.z += (sign(A.S.z || 1) * 26 - p.z) * d * .55; }
+    if (j.gardien) { const g = doux((A.t - A.T1 - (A.csc && !j.tag ? .3 : .05)) / max(.3, A.T2 - A.T1)) * (j.tag ? 1 - doux((fete - .5) / .7) : 1); p.lerpVectors(j.p0, j.pm, doux(A.t / A.T1)); if (g) p.lerpVectors(j.pm, j.p1, g); plonger(G, g, -j.cz); G.rotation.set(0, -PI / 2, 0); G.rotateZ(j.cz * -g * 1.12); p.y = sin(g * PI) * .35 + g * .16; if (j.tag) { if (fete > .9) regretter(G, fete - .9); suivreTag(j, A); } continue; }
+    if (j.buteur && !A.csc && fete >= .25) { p.x += (44 - p.x) * d * .9; p.z += (sign(A.S.z || 1) * 26 - p.z) * d * .55; }
     else if (j.K) p.lerp(lieu(j.K, A.t + (d ? .1 : 0), _k), A.t < .06 ? 1 : lisse);
     else p.lerpVectors(j.p0, j.p1, doux(A.t / A.T1));
-    if (d) { const vx = (p.x - ax) / d, vz = (p.z - az) / d, vv = min(9.5, hypot(vx, vz)); j.v = mel(j.v, vv, .22); G.rotation.y = tourner(G.rotation.y, vv > .8 ? Math.atan2(vx, vz) : Math.atan2(bp.x - p.x, bp.z - p.z), A.t < .1 ? 1 : .16); poser(G, j.v, d); }
-    p.y = 0; if (d) { for (const [t, g] of j.F || []) g === 'touche' ? lancer(G, A.t - t) : frapper(G, A.t - t, 1, .55); if (j.buteur) { if (A.tete) { teter(G, A.t - A.T1); } else frapper(G, A.t - A.T1, A.pied); if (fete > .35) feter(G, fete - .35); } }
+    if (d) { const vx = (p.x - ax) / d, vz = (p.z - az) / d, vv = min(9.5, hypot(vx, vz)); j.v = mel(j.v, vv, .22); const rate = j.buteur && A.csc; G.rotation.y = tourner(G.rotation.y, rate && A.t > A.T1 - .4 && A.t < A.T1 + .3 ? A.face : rate && fete > .75 ? -PI / 2 : vv > .8 && !(rate && A.t > A.T1) ? Math.atan2(vx, vz) : Math.atan2(bp.x - p.x, bp.z - p.z), A.t < .1 ? 1 : .16); poser(G, j.v, d); }
+    p.y = 0; if (d) { for (const [t, g] of j.F || []) g === 'touche' ? lancer(G, A.t - t) : frapper(G, A.t - t, 1, .55); if (j.buteur) { if (A.tete) { teter(G, A.t - A.T1); } else (A.csc ? devier : frapper)(G, A.t - A.T1, A.pied); if (fete > .35) (A.csc ? regretter : feter)(G, fete - .35); } }
     if (j.buteur && A.tete) p.y = doux(1 - abs(A.t - A.T1) / .4) * .32;
-    if (j.tag) { let o = 0; for (const [a, z] of j.act) o = max(o, min(borne((A.t - a) / .2, 0, 1), borne((z - A.t) / .25, 0, 1))); j.tag.material.opacity = o; j.tag.visible = o > .01 && !(j.buteur && (vue === 'buteur' || vue === 'ballon')); const h = p.distanceTo(cam.position) * Math.tan(cam.fov * PI / 360) * (cadreAspect() < .8 ? .062 : .078); j.tag.scale.set(h * 320 / 72, h, 1); j.tag.position.set(p.x, p.y + 2.05, p.z); }
+    if (j.tag) suivreTag(j, A);
   }
   if (!A.pause) { hist.unshift(bp.x, bp.y, bp.z); hist.length = min(hist.length, TR * 3); } if (A.t < .06) hist.length = 0;
   const P = trG.attributes.position, C = trG.attributes.color, n = hist.length / 3; for (let i = 0; i < TR; i++) { const k = min(i, max(0, n - 1)) * 3, w = .13 * (1 - i / TR); _p.set(hist[k] ?? bp.x, hist[k + 1] ?? bp.y, hist[k + 2] ?? bp.z); P.setXYZ(i * 2, _p.x, _p.y + w, _p.z); P.setXYZ(i * 2 + 1, _p.x, _p.y - w, _p.z); const o = i < n ? (1 - i / TR) * .85 : 0; for (const q of [0, 1]) C.setXYZW(i * 2 + q, .3, .62, 1, o); } P.needsUpdate = C.needsUpdate = true;
   /* Le filet encaisse le tir */
   const f = filet[1]; if (f && fete > 0 && fete < 1.6 || f?.userData.bouge) { const q = f.geometry.attributes.position, B = f.geometry.userData.base, amp = fete > 0 && fete < 1.6 ? .75 * Math.exp(-fete * 2.6) * cos(fete * 9) : 0; f.userData.bouge = amp !== 0; for (let i = 0; i < q.count; i++) { const dy = B[i * 3 + 1] - A.E.y, dz = B[i * 3 + 2] - A.E.z; q.setX(i, B[i * 3] + amp * Math.exp(-(dy * dy + dz * dz) * .7) * min(1, B[i * 3])); } q.needsUpdate = true; }
-  conf.visible = fete > 0 && !calme; if (conf.visible) { for (let i = 0; i < NC; i++) { const c = confD[i], u = fete, a = 1 - Math.exp(-u * 1.5); _p.set(c.x + c.vx * a / 1.5, max(.05, c.y + c.vy * a / 1.5 * 1.6 - 1.7 * u * u), c.z + c.vz * a / 1.5); _m.compose(_p, _q.setFromEuler(_e.set(c.r + u * c.w, c.r, u * c.w * .7)), _s); conf.setMatrixAt(i, _m); } conf.instanceMatrix.needsUpdate = true; }
+  conf.visible = fete > 0 && !calme && !A.csc; if (conf.visible) { for (let i = 0; i < NC; i++) { const c = confD[i], u = fete, a = 1 - Math.exp(-u * 1.5); _p.set(c.x + c.vx * a / 1.5, max(.05, c.y + c.vy * a / 1.5 * 1.6 - 1.7 * u * u), c.z + c.vz * a / 1.5); _m.compose(_p, _q.setFromEuler(_e.set(c.r + u * c.w, c.r, u * c.w * .7)), _s); conf.setMatrixAt(i, _m); } conf.instanceMatrix.needsUpdate = true; }
 }
 function placerCamAction(net) {
   const A = action, c = balleA(max(0, A.t), A, _p).clone(), f = cadreAspect() < .8 ? 1.28 : 1, fete = A.t - A.T2; let p, t;
+  const triste = A.csc ? doux((fete - .35) / 1) : 0; if (triste) c.lerp(A.but.G.position, triste);   // contre son camp : la caméra quitte le ballon pour le joueur
   if (vue === 'tele') {   // téléphone tenu droit : cadre étroit, la caméra colle au ballon et prend de la hauteur
-    const h = W / H < .8, q = doux((c.z - 6) / 22), k = doux((c.x - 5) / 40) * (h ? .2 : .6), y = h ? 21 : 14; p = new V3(mel(c.x, 50, k) - (h ? 4 : 8), y + q * 7, (h ? 37 : 34) * f + q * 9); t = new V3(mel(c.x, 51, k), .8, c.z * mel(h ? .7 : .45, h ? .95 : .72, q)); oeil.fov = h ? 42 : 36;
+    const h = W / H < .8, q = doux((c.z - 6) / 22), k = doux((c.x - 5) / 40) * (h ? .2 : .6), y = h ? 21 : 14; p = new V3(mel(c.x, 50, k) - (h ? 4 : 8), y + q * 7, (h ? 37 : 34) * f + q * 9); t = new V3(mel(c.x, 51, k), .8, c.z * mel(h ? .7 : .45, h ? .95 : .72, q)); if (triste) { t.x = mel(t.x, c.x, triste); t.z = mel(t.z, c.z, triste); p.x = mel(p.x, c.x - 5, triste); } oeil.fov = (h ? 42 : 36) * (1 - .45 * triste);
   }
   if (vue === 'but') { p = new V3(58.5 * 1, 4.2, A.E.z * .4 - 1.2); t = new V3(c.x, 1.1, c.z); if (fete > 0) t.lerp(A.but.G.position, min(1, fete)); oeil.fov = 58; }
   if (vue === 'buteur') { const d = new V3().subVectors(A.E, A.S).setY(0).normalize(), q = A.t < A.T1 ? A.but.G.position : A.S; p = new V3(q.x - d.x * 6.2, 2.5, q.z - d.z * 6.2); t = A.t < A.T1 - .5 ? c.clone().lerp(A.E, .4) : new V3(A.E.x, 1.5, A.E.z * .7); if (fete > .5) { t.copy(A.but.G.position).setY(1.4); p.set(t.x - 5.5, 2.3, t.z - sign(A.S.z || 1) * 6); } oeil.fov = 56; }
@@ -649,5 +655,5 @@ export const monde = {
   mode(n) { if (n === nuit) return; nuit = n; if (R) lumiere(); if (stade) construireStade(stade.userData.k); }, set surFoyer(f) { surFoyer = f; }, set surTouche(f) { surTouche = f; }, set surFin(f) { surFin = f; },
   toit(v, attente = 0) { toitC = v ? 1 : 0; toitT = attente; }, fermerToit() { toitC = toitU = 0; if (toitG) poserToit(); }, get couvert() { return !!toitG?.children.length; }, get toitOuvert() { return toitC === 1; },
   get infos() { return R.info.render; },
-  _test: { pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; }, get etat() { return { pos, cible, x: portant[round(pos)]?.x }; } }
+  _test: { get action() { return action; }, pas: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n - 1; i++) { const r = R.render; R.render = () => {}; pas(dt); R.render = r; } pas(dt); }, stop() { arret = true; }, get etat() { return { pos, cible, x: portant[round(pos)]?.x }; } }
 };

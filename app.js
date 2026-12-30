@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=18';
+import { creer, monde } from './monde.js?v=19';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -151,8 +151,8 @@ function remplacants(m, eq, nom) {
 let vueBut = 'tele';
 const listeButs = () => ici.club ? butsClub(ici.club) : buts(parId.get(ici.m)).map(e => [parId.get(ici.m), e]);
 const graine = s => [...s].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) | 0, 7);
-function recit(e) {
-  if (e.t === 'O') return 'Contre son camp'; if (e.t === 'P') return 'Penalty';
+function recit(e, m) {
+  if (e.t === 'O') return m ? `Contre son camp, joueur de ${nom(e.eq === m.h.id ? m.a : m.h)}` : 'Contre son camp'; if (e.t === 'P') return 'Penalty';
   const t = e.tir, g = t && ({ T: 'de la tête', G: 'du gauche', D: 'du droit' }[t[3][0]] || ''), d = t && Math.round(Math.hypot((1 - t[0] / 100) * 105, (t[1] - 50) / 100 * 68));
   return [t ? maj1(`${g ? g + ', ' : ''}à ${d} m du but`) : '', e.x ? (t ? 'passe de ' : 'Passe de ') + e.x : ''].filter(Boolean).join(', ') || 'But';
 }
@@ -167,7 +167,7 @@ const sansReleve = ['bel.1', 'bel.cup', 'ita.2'];
 const pastilleBut = (e, m) => definitif(m) || sansReleve.includes(m.lg) ? '' : `<p class="avant"><b>Avant-première</b>${e.jeu?.length || e.tir ? 'L’action peut encore évoluer' : 'Les vraies passes arrivent'}</p>`;
 function sourceBut(e, m) {
   const n = e.jeu?.length, L = n ? [...e.jeu.map(x => x.nom), e.buteur.nom].filter((x, i, A) => x && x !== A[i - 1]) : [];
-  return (n ? `<p class="suite">${L.map(esc).join('<i></i>')}</p>` : '') + `<p class="source${e.tir ? '' : ' i'}">${n ? `${n > 1 ? `Les ${n} derniers ballons` : 'Le dernier ballon'} et le tir sont réels (ESPN). ${e.jeu.some(x => x.libre) ? e.jeu.some(x => x.via?.adv) ? 'Ballon dévié par un adversaire : fin du trajet reconstituée. ' : 'Une partie du trajet du ballon est reconstituée. ' : ''}Défenseurs, gardien et allure des joueurs illustrés.` : e.tir ? e.t === 'P' ? 'Tir réel (ESPN). Joueurs illustrés.' : e.x ? 'Tir réel (ESPN). Passe illustrée : on ne connaît pas son côté.' : 'Tir réel (ESPN). Joueurs et course illustrés.' : m && !definitif(m) && !sansReleve.includes(m.lg) ? 'Action illustrée pour l’instant : ESPN publie les passes quelques minutes après.' : 'Action illustrée : ESPN ne donne ni la passe ni la position de ce tir.'}</p>`;
+  return (n ? `<p class="suite">${L.map(esc).join('<i></i>')}</p>` : '') + `<p class="source${e.tir ? '' : ' i'}">${n ? `${n > 1 ? `Les ${n} derniers ballons` : 'Le dernier ballon'} et le ${e.t === 'O' ? 'lieu du contact' : 'tir'} sont réels (ESPN). ${e.jeu.some(x => x.libre) ? e.jeu.some(x => x.via?.adv) ? 'Ballon dévié par un adversaire : fin du trajet reconstituée. ' : 'Une partie du trajet du ballon est reconstituée. ' : ''}Défenseurs, gardien et allure des joueurs illustrés.` : e.tir ? e.t === 'P' ? 'Tir réel (ESPN). Joueurs illustrés.' : e.t === 'O' ? 'Lieu du contact réel (ESPN). Origine du ballon et joueurs illustrés.' : e.x ? 'Tir réel (ESPN). Passe illustrée : on ne connaît pas son côté.' : 'Tir réel (ESPN). Joueurs et course illustrés.' : m && !definitif(m) && !sansReleve.includes(m.lg) ? 'Action illustrée pour l’instant : ESPN publie les passes quelques minutes après.' : 'Action illustrée : ESPN ne donne ni la passe ni la position de ce tir.'}</p>`;
 }
 /* Pendant le match et juste après, l'action affichée est relue : la nouvelle version se voit au prochain « Rejouer » */
 setInterval(async () => {
@@ -188,7 +188,7 @@ async function lancerBut() {
   for (const i of [ici.i + 1, ici.i - 1]) if (L[i]) suiteDuBut(...L[i]);
   const [h, a] = tenuesMatch(m), dom = e.eq === m.h.id;
   monde.stade(kit(m.h.id, {}, m.h.n)); monde.scene('stade'); monde.fermerToit(); monde.vue(vueBut);
-  monde.rejouer({ type: e.t, tir: e.tir, passe: !!e.x || e.t === 'G' && !e.tir, graine: graine(m.id + e.mn + e.j), jeu: e.jeu, but: e.buteur || { id: 'buteur', no: '', nom: (e.j || '').replace(/^\S\.\s/, '') }, clubs: dom ? [m.h.id, m.a.id] : [m.a.id, m.h.id] }, dom ? h : a, dom ? a : h);
+  monde.rejouer({ type: e.t, tir: e.tir, passe: !!e.x || e.t === 'G' && !e.tir, graine: graine(m.id + e.mn + e.j), jeu: e.jeu, but: { ...(e.buteur || { id: 'buteur', no: '', nom: (e.j || '').replace(/^\S\.\s/, '') }), gardien: e.t === 'O' && !!m.comp?.[dom ? 'a' : 'h']?.j.some(x => x.p === 'G' && memes(x.n, e.j)) }, clubs: dom ? [m.h.id, m.a.id] : [m.a.id, m.h.id] }, dom ? h : a, dom ? a : h);
 }
 /* ---------- joueurs ---------- */
 const drapeau = j => j.dr ? `<img class="dr" src="${esc(j.dr)}" alt="" loading="lazy">` : '';
@@ -308,7 +308,7 @@ const ECRANS = {
   buts(neuf) {
     const L = listeButs(), [m, e] = L[ici.i]; if (neuf) lancerBut();
     const av = buts(m).slice(0, buts(m).indexOf(e) + 1), sh = av.filter(x => x.eq === m.h.id).length; $('titre').innerHTML = `${esc(court(m.h))} ${sh}-${av.length - sh} ${esc(court(m.a))}<small>${COMPET[m.lg]}, ${dcourt(m)}</small>`;
-    C.innerHTML = `${pastilleBut(e, m)}<div class="but-h"><strong>${esc(e.mn)}</strong><div><h2>${esc(e.j || 'Buteur inconnu')}</h2><p>${esc(recit(e))}</p></div>${img(e.eq === m.h.id ? m.h : m.a)}</div><div class="barre"><i id="prog"></i></div><div class="seg" role="group" aria-label="Caméra">${[['tele', 'Télé'], ['but', 'But'], ['buteur', 'Buteur'], ['ballon', 'Ballon']].map(([k, t]) => `<button data-vue="${k}" aria-pressed="${vueBut === k}">${t}</button>`).join('')}</div><div class="ctl"><button class="btn" data-pas="-1" aria-label="But précédent" ${ici.i ? '' : 'disabled'}>${I.g}</button><button class="btn p" data-rejouer>${I.play}Rejouer</button><button class="btn" data-pas="1" aria-label="But suivant" ${ici.i < L.length - 1 ? '' : 'disabled'}>${I.d}</button></div>${sourceBut(e, m)}`;
+    C.innerHTML = `${pastilleBut(e, m)}<div class="but-h"><strong>${esc(e.mn)}</strong><div><h2>${esc(e.j || 'Buteur inconnu')}</h2><p>${esc(recit(e, m))}</p></div>${img((e.eq === m.h.id) === (e.t !== 'O') ? m.h : m.a)}</div><div class="barre"><i id="prog"></i></div><div class="seg" role="group" aria-label="Caméra">${[['tele', 'Télé'], ['but', 'But'], ['buteur', 'Buteur'], ['ballon', 'Ballon']].map(([k, t]) => `<button data-vue="${k}" aria-pressed="${vueBut === k}">${t}</button>`).join('')}</div><div class="ctl"><button class="btn" data-pas="-1" aria-label="But précédent" ${ici.i ? '' : 'disabled'}>${I.g}</button><button class="btn p" data-rejouer>${I.play}Rejouer</button><button class="btn" data-pas="1" aria-label="But suivant" ${ici.i < L.length - 1 ? '' : 'disabled'}>${I.d}</button></div>${sourceBut(e, m)}`;
   },
   compo(neuf) {
     const m = parId.get(ici.m), K = tenuesMatch(m); $('titre').innerHTML = `${esc(court(m.h))} - ${esc(court(m.a))}<small>Onze de départ et changements</small>`;
