@@ -179,15 +179,20 @@ async function lireSuite(m, e) {
   const tir = [g.fieldPositionX, g.fieldPositionY, g.goalPositionY ?? g.fieldPosition2Y ?? 50, (/head/i.test(pied) ? 'T' : /left/i.test(pied) ? 'G' : 'D') + (e.tir?.[3].slice(1) || 'm'), g.goalPositionZ == null ? null : g.goalPositionZ / 38 * 2.44];
   const buteur = { id: quel(g), no: g.participants?.[0]?.jersey || '', nom: (e.j || '').replace(/^\S\.\s/, '') }; if (e.t === 'P') return { L: [], tir, buteur };
   /* On remonte tant que l'équipe garde le ballon. Un duel ou une parade n'interrompt pas l'action ; une passe adverse, une faute ou un arrêt de jeu, si. */
-  const L = [], sorte = x => x.type?.type || ''; let long = 0, suivant = [g.fieldPositionX, g.fieldPositionY], apres = g, touches = [];
+  const L = [], sorte = x => x.type?.type || ''; let long = 0, suivant = [g.fieldPositionX, g.fieldPositionY], apres = g, touches = [], suivantId = quel(g);
   /* Entre une passe et le geste suivant, on n'invente pas de course : si un adversaire a touché le ballon, ou si personne ne peut courir si vite, c'est le ballon qui a voyagé (libre), par le point de contact s'il est connu (via). */
   const metres = (a, b, c, f) => Math.hypot((a - c) * 1.05, (b - f) * .68), heureDe = x => x.wallclock ? Date.parse(x.wallclock) / 1e3 : x.clock?.value || 0;
   for (let k = i - 1; k >= 0 && L.length < 4; k--) {
     const x = A[k], s = sorte(x), nous = eqp(x) === e.eq; if (x.period?.number !== g.period?.number || (g.clock?.value - x.clock?.value) > 28 || /foul|goal|kickoff|^out$|offside|half|corner-awarded/.test(s)) break;
-    if (!nous) { if (/pass|cross|throw|kick/.test(s) && !/block/.test(s) || /clear|interception/.test(s) && L.length) break; if (x.fieldPositionX != null && /ball-touch|block|interception|clear|save|^tackle/.test(s)) touches.unshift({ x: 100 - x.fieldPositionX, y: 100 - x.fieldPositionY, adv: true, no: x.participants?.[0]?.jersey || '', nom: nomDe(x) }); continue; }
+    if (!nous) { if (/pass|cross|throw|kick/.test(s) && !/block/.test(s) || /clear|interception/.test(s) && L.some(q => q.g !== 'relais')) break; if (x.fieldPositionX != null && /ball-touch|block|interception|clear|save|^tackle/.test(s)) touches.unshift({ x: 100 - x.fieldPositionX, y: 100 - x.fieldPositionY, adv: true, no: x.participants?.[0]?.jersey || '', nom: nomDe(x) }); continue; }
+    /* Touche courte d'un coéquipier (remise, rebond, passe contrée) : ESPN n'en donne que le lieu, elle va donc au geste suivant */
+    if (/ball-touch|blocked-pass/.test(s) && x.fieldPositionX != null && quel(x) !== suivantId) {
+      const d = metres(x.fieldPositionX, x.fieldPositionY, ...suivant), adv = touches.find(t => t.adv), libre = d > 2.5 && !!adv;
+      if (d > .5) { if (L.length && long + d / 16 > 8.5) break; long += d / 16; L.unshift({ x: x.fieldPositionX, y: x.fieldPositionY, x2: suivant[0], y2: suivant[1], id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: 'relais', libre, via: libre ? adv : null }); touches = []; apres = x; suivant = [x.fieldPositionX, x.fieldPositionY]; suivantId = quel(x); continue; }
+    }
     const tir = /shot|attempt-|post|woodwork/.test(s); if (x.fieldPosition2X == null || !/pass|cross|throw|corner|free-kick|goal-kick/.test(s) && !tir || /block/.test(s) && !tir) { if (x.fieldPositionX != null && /ball-touch|aerial/.test(s)) touches.unshift({ x: x.fieldPositionX, y: x.fieldPositionY }); continue; }
-const vol = metres(x.fieldPositionX, x.fieldPositionY, x.fieldPosition2X, x.fieldPosition2Y) / 19, trou = metres(x.fieldPosition2X, x.fieldPosition2Y, ...suivant), adv = touches.find(t => t.adv), libre = trou > 2.5 && (!!adv || trou / Math.max(.5, heureDe(apres) - heureDe(x) - vol + .8) > 8), via = libre ? adv || touches[0] || null : null;
-    const l = libre ? metres(x.fieldPositionX, x.fieldPositionY, ...suivant) / 16 : vol + trou / 8.5; if (L.length && long + l > 8.5) break; long += l; touches = []; apres = x; suivant = [x.fieldPositionX, x.fieldPositionY];
+    const vol = metres(x.fieldPositionX, x.fieldPositionY, x.fieldPosition2X, x.fieldPosition2Y) / 19, trou = metres(x.fieldPosition2X, x.fieldPosition2Y, ...suivant), adv = touches.find(t => t.adv), libre = trou > 2.5 && (!!adv || trou / Math.max(.5, heureDe(apres) - heureDe(x) - vol + .8) > 8), via = libre ? adv || touches[0] || null : null;
+    const l = libre ? metres(x.fieldPositionX, x.fieldPositionY, ...suivant) / 16 : vol + trou / 8.5; if (L.length && long + l > 8.5) break; long += l; touches = []; apres = x; suivant = [x.fieldPositionX, x.fieldPositionY]; suivantId = quel(x);
     L.unshift({ x: x.fieldPositionX, y: x.fieldPositionY, x2: x.fieldPosition2X, y2: x.fieldPosition2Y, id: quel(x), no: x.participants?.[0]?.jersey || '', nom: nomDe(x), g: tir ? 'tir' : /throw/.test(s) ? 'touche' : /corner/.test(s) ? 'corner' : /free-kick|goal-kick/.test(s) ? 'coup' : /cross/.test(s) ? 'centre' : '', libre, via });
     if (/throw|corner|free-kick|goal-kick/.test(s)) break;
   }
