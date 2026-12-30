@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=19';
+import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=20';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;
@@ -452,6 +452,7 @@ const terrain = (x, y, h = .17) => new V3(borne((x / 100 - .5) * 105, -52.3, 52.
 function rejouer(b, k1, k2) {
   viderFigur(); const r = hasard(b.graine), reel = !!b.tir, pen = b.type === 'P', geste = b.tir?.[3] || (r() > .8 ? 'T' : 'D') + 'mb'[floor(r() * 2)], [c1, c2] = b.clubs || [], csc = b.type === 'O', csG = csc && !!b.but?.gardien;   // csc : le buteur joue pour l'autre équipe (k2, c2)
   let t = b.tir || (pen ? [88.5, 50, 46 + r() * 8] : [85 + r() * 10, 38 + r() * 24, 46 + r() * 8]), tete = geste[0] === 'T';
+  if (csG && !b.tir) t = [95, 47 + r() * 6, 47 + r() * 6];
   if (csc && t[0] < 50) t = [100 - t[0], 100 - t[1], ...t.slice(2)];
   const S = terrain(t[0], t[1], tete ? 1.85 : .17), E = new V3(52.5, t[4] != null ? borne(t[4], .17, 2.25) : geste.includes('h') ? 2.02 : geste.includes('b') ? .3 : 1.05, borne(-(t[2] / 100 - .5) * 68, -3.4, 3.4));
   if (pen) S.set(41.5, .17, 0); S.x = min(S.x, 50.6);
