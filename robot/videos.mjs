@@ -26,17 +26,21 @@ const OUI = /highlight|resume|resumen|resumo|samenvatting|sintesi|journee|matchd
 export function note(v, m) {
   const t = net(v.titre), plein = ' ' + t.replace(/[^a-z0-9]+/g, ' ') + ' ', suite = plein + net(v.texte).replace(/[^a-z0-9]+/g, ' ') + ' '; if (v.court || !OUI.test(t) || NON.test(t)) return 0;
   const d = v.date - m.date; if (d < 80 * 6e4 || d > 6 * 864e5) return 0;
-  /* La Ligue 2 n'écrit pas toujours les deux clubs dans le titre : la description compte aussi */
-  if (!cite(m.lg === 'fra.2' ? suite : plein, m.h) || !cite(m.lg === 'fra.2' ? suite : plein, m.a)) return 0;
+  /* La Ligue 2 n'écrit pas toujours les deux clubs dans le titre : la description peut donner le second */
+  const h = cite(plein, m.h), a = cite(plein, m.a);
+  if (!(h && a) && !(m.lg === 'fra.2' && (h || a) && cite(suite, m.h) && cite(suite, m.a))) return 0;
   const S = [...t.replace(/20\d\d\s*[-/]\s*(20)?\d\d|\d\d\/\d\d/g, ' ').matchAll(/(?:^|[^\d])(\d{1,2})\s*[-–]\s*(\d{1,2})(?!\d)/g)].map(x => +x[1] + '-' + +x[2]);
   if (S.length && m.lg !== 'ger.1' && !S.includes(m.s.join('-')) && !S.includes([...m.s].reverse().join('-'))) return 0;
-  return 1 + (S.length ? 1 : 0) + (/resume|journee/.test(t) ? 2 : 0) + (/highlight|samenvatting/.test(t) ? 1 : 0);
+  return 1 + (h && a ? 4 : 0) + (S.length ? 1 : 0) + (/resume|journee/.test(t) ? 2 : 0) + (/highlight|samenvatting/.test(t) ? 1 : 0);
 }
 export const lireFlux = x => x.split('<entry>').slice(1).map(e => { const g = r => (e.match(r)?.[1] || '').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&'); return { id: g(/<yt:videoId>(.*?)</), titre: g(/<title>([\s\S]*?)<\/title>/), date: Date.parse(g(/<published>(.*?)</)), texte: g(/<media:description>([\s\S]*?)<\/media:description>/).slice(0, 600), court: /\/shorts\//.test(e) }; });
 export const lireMatchs = (j, lg) => (j.events || []).filter(e => e.status?.type?.state === 'post').map(e => { const C = e.competitions[0].competitors, c = k => C.find(x => x.homeAway === k); return { id: e.id, lg, date: Date.parse(e.date), h: mots(c('home').team), a: mots(c('away').team), s: [+c('home').score, +c('away').score], n: e.name }; });
 
 async function lancer(sortie) {
-  const lire = f => { try { return JSON.parse(fs.readFileSync(f)); } catch { return {}; } }, D = { ...lire(new URL('./depart.json', import.meta.url)), ...lire(sortie).v }, rangs = {}, etat = {}, ancien = lire(sortie);
+  const lire = f => { try { return JSON.parse(fs.readFileSync(f)); } catch { return {}; } }, sur = lire(new URL('./depart.json', import.meta.url)), D = { ...lire(sortie).v, ...sur }, rangs = {}, etat = {}, ancien = lire(sortie);
+  /* Une vidéo ne montre qu'un match : partagée entre plusieurs, c'est un résumé de journée ou une erreur */
+  const trier = () => { const n = {}; for (const k in D) n[D[k][0]] = (n[D[k][0]] || 0) + 1; for (const k in D) if (n[D[k][0]] > 1 && !sur[k]) delete D[k]; };
+  trier();
   const prendre = async (u, quoi) => { for (let i = 0; i < 3; i++) { try { const r = await fetch(u, { signal: AbortSignal.timeout(2e4), headers: { 'accept-language': 'fr' } }); if (r.ok) return r[quoi](); if (i === 2) throw Error(r.status); } catch (e) { if (i === 2) throw e; } await new Promise(f => setTimeout(f, 2500 * (i + 1))); } };
   const mois = new Set([-20, 0].map(d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 7).replace('-', ''))), M = {}; /* ESPN refuse les plages de dates : un jour ou un mois */ let lus = 0;
   for (const l of new Set(CHAINES.flatMap(c => c[2]))) for (const q of mois) try { (M[l] ||= []).push(...lireMatchs(await prendre(`https://site.api.espn.com/apis/site/v2/sports/soccer/${l}/scoreboard?limit=200&dates=${q}`, 'json'), l)); } catch (e) { etat[l] = 'ESPN : ' + e.message; }
@@ -46,10 +50,10 @@ async function lancer(sortie) {
     /* UULF… : la liste des vidéos longues de la chaîne, sans les Shorts qui chassent vite les résumés du flux ordinaire */
     for (const u of ['playlist_id=UULF' + id.slice(2), 'channel_id=' + id]) try { for (const v of lireFlux(await prendre(F + u, 'text'))) if (!pris.has(v.id)) { pris.add(v.id); V.push(v); } } catch (e) { err = e; }
     if (!V.length) throw err || Error('flux vide'); lus++; const vus = new Set();
-    for (const m of L.flatMap(l => M[l] || [])) for (const v of V) { const r = note(v, m); if (!r || r <= (rangs[m.id] || 0)) continue; const fr = /resume|journee/.test(net(v.titre)); if (D[m.id] && D[m.id][0] !== v.id && !rangs[m.id] && (D[m.id][2] || !fr)) continue; vus.add(v.id); rangs[m.id] = r; D[m.id] = fr ? [v.id, nom, 1] : [v.id, nom]; n++; console.log(m.n, '->', v.titre); }
-    etat[nom] = [V.length, L.reduce((t, l) => t + (M[l] || []).length, 0), n, V.filter(v => !v.court && !vus.has(v.id)).slice(0, 12).map(v => new Date(v.date).toISOString().slice(5, 10) + ' ' + v.titre)];
+    for (const m of L.flatMap(l => M[l] || [])) for (const v of V) { if (sur[m.id]) break; const r = note(v, m); if (!r || r <= (rangs[m.id] || 0)) continue; const fr = /resume|journee/.test(net(v.titre)); if (D[m.id] && D[m.id][0] !== v.id && !rangs[m.id] && (D[m.id][2] || !fr)) continue; vus.add(v.id); rangs[m.id] = r; D[m.id] = fr ? [v.id, nom, 1] : [v.id, nom]; n++; console.log(m.n, '->', v.titre); }
+    etat[nom] = [V.length, L.reduce((t, l) => t + (M[l] || []).length, 0), n, V.filter(v => !v.court && !vus.has(v.id)).slice(0, 5).map(v => new Date(v.date).toISOString().slice(5, 10) + ' ' + v.titre)];
   } catch (e) { etat[nom] = 'YouTube : ' + e.message; }
-  console.log(etat);
+  trier(); console.log(etat);
   if (!lus) console.log('Aucune chaîne lue');
   if (JSON.stringify([D, etat]) === JSON.stringify([ancien.v, ancien.etat])) return console.log('Rien de nouveau'); fs.writeFileSync(sortie, JSON.stringify({ maj: new Date().toISOString(), v: D, etat })); console.log(Object.keys(D).length, 'résumés au total');
 }
