@@ -33,8 +33,8 @@ const maj1 = s => s[0].toUpperCase() + s.slice(1);
 const prefs = { 'ita.1': 103, 'bel.1': 131235, 'ita.2': 2923, europe: false, theme: 'auto' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('novanta') || '{}')); } catch {}
 const garder = () => { try { localStorage.setItem('novanta', JSON.stringify(prefs)); } catch {} };
-/* Ordre des compétitions, choisi dans les réglages. Par défaut : les championnats des équipes de Santo, l'Europe et leurs coupes, les autres grands championnats, la Ligue 2 à la fin */
-const ORDRE = ['ita.1', 'bel.1', 'ita.2', 'coupes', 'ita.cup', 'bel.cup', 'eng.1', 'esp.1', 'ger.1', 'fra.1', 'por.1', 'ned.1', 'fra.2'];
+/* Ordre des compétitions, choisi dans les réglages. Par défaut, un ordre neutre pour tout le monde : coupes d'Europe, premières divisions selon le classement UEFA des pays 2026-27, deuxièmes divisions, coupes nationales */
+const ORDRE = ['coupes', 'eng.1', 'ita.1', 'esp.1', 'ger.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'ita.2', 'fra.2', 'ita.cup', 'bel.cup'];
 const rangees = (L = LIGUES) => { const o = Array.isArray(prefs.ordre) ? prefs.ordre : ORDRE, r = k => { const i = o.indexOf(k); return i < 0 ? 99 + ORDRE.indexOf(k) : i; }; return [...L].sort((a, b) => r(a.k) - r(b.k)); };
 const favIds = () => [prefs['ita.1'], prefs['bel.1'], prefs['ita.2']];
 
