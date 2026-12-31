@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=23';
+import { creer, monde } from './monde.js?v=24';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -22,6 +22,12 @@ function tenuesMatch(m) {
   if (loin(h[0], a[0]) < 125) { const c = [a[1], 'f7f7f5', '1a1c24'].sort((x, y) => (loin(y, h[0]) > 150) - (loin(x, h[0]) > 150))[0]; a = [c, a[0], 'u', loin(a[0], c) > 120 ? a[0] : clair(c) ? '16161a' : 'ffffff']; }
   return [h, a];
 }
+/* Couleurs des deux clubs à l'écran (barres, tirs, ligne du temps). Trop proches : celles des maillots montrés en haut. Blanc et noir sont nuancés selon le mode, pour rester lisibles */
+function couleursMatch(m) {
+  const t = [teinte(m.h.id), teinte(m.a.id)]; if (loin(...t) >= 125) return t.map(c => '#' + c);
+  return tenuesMatch(m).map(([c]) => { const [r, v, b] = rvb(c), l = r * .3 + v * .59 + b * .11; return l > 205 ? `color-mix(in srgb,#${c} var(--pale),var(--encre))` : l < 50 ? `color-mix(in srgb,#${c} var(--sombre),#fff)` : '#' + c; });
+}
+const deuxClubs = m => { const [h, a] = couleursMatch(m); return `--c1:${h};--c2:${a}`; };
 
 /* ---------- navigation ---------- */
 let ici = { e: 'vestiaire', l: 'favoris', i: 1 }, pile = [], tAide;
@@ -96,7 +102,7 @@ async function suivreIci() {
 /* ---------- matchs ---------- */
 function ligneMatch(m, date) {
   const w = m.etat === 'pre' ? 0 : m.h.s - m.a.s, f = favIds().some(i => i === m.h.id || i === m.a.id), s = [m.etat === 'in' ? point + statut(m) : statut(m).replace('Terminé', ''), date === true && m.etat !== 'in' ? dcourt(m) : ''].filter(Boolean).join('<br>');
-  return `<button class="mt${f ? ' f' : ''}${m.etat === 'in' ? ' dir' : ''}" style="--c1:#${teinte(m.h.id)};--c2:#${teinte(m.a.id)}" data-m="${esc(m.id)}"><span class="${w < 0 ? 'p' : ''}">${esc(court(m.h))}</span>${img(m.h)}<span class="s${m.etat === 'pre' ? ' h' : ''}${m.etat === 'in' ? ' vif' : ''}">${score(m).replace(/<i>–<\/i>/, '-')}${s ? `<small>${s}</small>` : ''}</span>${img(m.a)}<span class="${w > 0 ? 'p' : ''}">${esc(court(m.a))}</span></button>`;
+  return `<button class="mt${f ? ' f' : ''}${m.etat === 'in' ? ' dir' : ''}" style="${deuxClubs(m)}" data-m="${esc(m.id)}"><span class="${w < 0 ? 'p' : ''}">${esc(court(m.h))}</span>${img(m.h)}<span class="s${m.etat === 'pre' ? ' h' : ''}${m.etat === 'in' ? ' vif' : ''}">${score(m).replace(/<i>–<\/i>/, '-')}${s ? `<small>${s}</small>` : ''}</span>${img(m.a)}<span class="${w > 0 ? 'p' : ''}">${esc(court(m.a))}</span></button>`;
 }
 const joursConnus = () => [...cache].filter(([, o]) => Object.entries(o).some(([k, v]) => k.includes('.') && v.length)).map(([j]) => j).sort();
 const visibles = () => rangees().filter(l => filtre === 'tout' || filtre === l.k);
@@ -104,7 +110,6 @@ const vedette = () => { const M = estCoupe(filtre) ? toursDe(filtre).flatMap(t =
 const duel3D = m => { const [h, a] = tenuesMatch(m); monde.scene('vestiaire'); monde.maillots([kit(m.h.id, { tenue: h, dosNum: '' }, m.h.n), kit(m.a.id, { tenue: a, dosNum: '' }, m.a.n)], 'duel'); };
 function titreJour() { const d = Math.round((jour(sel) - jour(vrai())) / 864e5), t = fmt(jour(sel), { weekday: 'long', day: 'numeric', month: 'long' }); return { 0: 'Aujourd’hui', 1: 'Demain', '-1': 'Hier' }[d] || maj1(t); }
 /* ---------- fiche match ---------- */
-const deuxClubs = m => `--c1:#${teinte(m.h.id)};--c2:#${teinte(m.a.id)}`;
 function scoreHaut(m) { const c = x => `<button data-club="${x.id}">${esc(court(x))}${rangDe(x.id) ? `<small>${rangDe(x.id)}</small>` : ''}</button>`; return `<div class="score">${c(m.h)}<div><strong class="${m.etat === 'pre' ? 'h' : ''}">${m.etat === 'pre' ? jmoins(m) : scoreCourt(m)}</strong><small class="${m.etat === 'in' ? 'vif' : ''}">${m.etat === 'pre' ? hh(m) : m.etat === 'in' ? point + statut(m) : statut(m)}</small></div>${c(m.a)}</div>`; }
 const sousBut = e => e.t === 'P' ? 'Penalty' : e.t === 'O' ? 'Contre son camp' : e.x ? 'Passe de ' + esc(e.x) : e.tir?.[3][0] === 'T' ? 'De la tête' : 'But';
 /* Ligne du temps : domicile à gauche, extérieur à droite, minutes et score au milieu */
@@ -130,9 +135,9 @@ function temps(m) {
 }
 function fiche(m) {
   const G = buts(m), noms = ['Possession', 'Tirs', 'Tirs cadrés', 'Corners', 'Fautes'];
-  const bref = enBref(m, court), vue = enVue(m), dual = `<div class="bloc" style="${deuxClubs(m)}">`;
+  const bref = enBref(m, court), vue = enVue(m), cc = couleursMatch(m), dual = `<div class="bloc" style="${deuxClubs(m)}">`;
   const plus = (bref.length ? `<div class="brefs">${bref.map(([v, t]) => `<p><b>${esc(v)}</b><span>${esc(t)}</span></p>`).join('')}</div>` : '') + (m.carte ? dual + pression(m, court) + '</div>' : '');
-  const apres = (m.carte ? dual + carteTirs(m) + '</div>' : '') + (vue.length ? `<h3 class="s">En vue</h3><ul class="lj">${vue.map(p => ligneJ({ id: p.id, eq: p.eq, lg: ligueDe(p.eq), nn: p.n, no: p.no }, '', faits(p.s))).join('')}</ul><p class="note">Choix de l’app d’après les buts, passes, tirs, arrêts et cartons.</p>` : '');
+  const apres = (m.carte ? dual + carteTirs(m) + '</div>' : '') + (vue.length ? `<h3 class="s">En vue</h3><ul class="lj">${vue.map(p => ligneJ({ id: p.id, eq: p.eq, lg: ligueDe(p.eq), nn: p.n, no: p.no, coul: cc[p.eq === m.h.id ? 0 : 1] }, '', faits(p.s))).join('')}</ul><p class="note">Choix de l’app d’après les buts, passes, tirs, arrêts et cartons.</p>` : '');
   const vid = videoMatch(m), vrai = vid && videos[m.id];
   return scoreHaut(m) + (vrai ? vid : '') + `<div class="duo t">${G.length ? `<button class="btn${vrai ? '' : ' p'}" data-but="0">${I.play}Les buts</button>` : ''}${m.comp?.h && m.comp?.a ? `<button class="btn" data-compo>${I.compo}Le onze</button>` : ''}<button class="btn${G.length || vrai ? '' : ' p'}" data-stadem>${I.stade}Le stade</button></div>` + (vrai ? '' : vid) +
     plus + temps(m) + (G.length || m.etat === 'pre' ? '' : `<p class="note">${!(m.h.s + m.a.s) ? m.sans ? 'Le score arrive dès que la source le donne.' : m.etat === 'in' ? 'Pas encore de but.' : 'Pas de but dans ce match.' : m.lg === 'bel.cup' ? 'Les buteurs ne sont pas fournis pour la coupe de Belgique.' : 'Le détail des buts se charge dans la version en ligne.'}</p>`) +
@@ -208,7 +213,7 @@ const nomDos = j => (j.nom || j.nn).slice(0, 14);
 const kitJ = (j, etiq) => kit(j.eq, { joueur: true, dosNom: nomDos(j), dosNum: String(j.no || ''), etiq, jid: j.id });
 function ligneJ(j, v, t, r) {
   const c = `${r ? `<i class="rg">${r}</i>` : ''}${img({ id: j.eq })}<span><b>${esc(j.nn)}</b><small>${t}</small></span>${v !== '' ? `<strong>${v}</strong>` : I.d}`;
-  return `<li style="--c1:#${teinte(j.eq)}">${j.lg ? `<button data-pl="${j.id}" data-eq="${j.eq}">${c}</button>` : `<div>${c}</div>`}</li>`;
+  return `<li style="--c1:${j.coul || '#' + teinte(j.eq)}">${j.lg ? `<button data-pl="${j.id}" data-eq="${j.eq}">${c}</button>` : `<div>${c}</div>`}</li>`;
 }
 /* Ce que montre la liste : une recherche, l'effectif d'un club ou le classement d'une mesure */
 function listeJ() {

@@ -29,6 +29,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - À chaque mise en ligne, augmenter `?v=` partout (`index.html` et l'import de `monde.js` dans `app.js`) : l'app s'en sert pour se mettre à jour seule.
 - Ordre des championnats : `ORDRE` et `rangees()` (`donnees.js`), choisi dans les réglages (`prefs.ordre`, absent tant que l'ordre conseillé est gardé). Toute liste de championnats à l'écran passe par `rangees()` ou `pros()`. Par défaut, un ordre neutre pensé pour les futurs utilisateurs, jamais d'après les équipes de Santo : Europe, premières divisions selon le classement UEFA des pays, deuxièmes divisions, coupes nationales.
 - Maillots : une seule surface lisse (`vol` dans `monde.js`), épaules pleines comme portées, une coupe par col (rond, v, polo).
+- Couleurs des deux clubs d'un match (barres, tirs, ligne du temps, « En vue », listes) : toujours par `couleursMatch` / `deuxClubs` (`app.js`), jamais `teinte` directement. Si elles sont trop proches, elles reprennent celles des maillots montrés en haut (`tenuesMatch`).
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.

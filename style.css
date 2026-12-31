@@ -1,8 +1,8 @@
 /* Novanta 3D : gris clair, bleu, verre dépoli, Gantari. La couleur du club affiché (--c) teinte l'ambiance.
    Aucune ombre, aucun jaune hors carton jaune et couleurs de clubs. */
-:root{color-scheme:light;--base:#e8ecf2;--encre:#0b1a4a;--doux:#4d5a83;--bleu:#2563ff;--carton:rgba(244,247,251,.965);--plein:#f3f6fa;--verre:rgba(247,249,252,.9);--creux:rgba(11,26,74,.055);--trait:rgba(255,255,255,.9);--fil:rgba(11,26,74,.1);--vert:#0a8560;--rouge:#cc3350;--c:#2563ff;--part:30%;
+:root{color-scheme:light;--base:#e8ecf2;--encre:#0b1a4a;--doux:#4d5a83;--bleu:#2563ff;--carton:rgba(244,247,251,.965);--plein:#f3f6fa;--verre:rgba(247,249,252,.9);--creux:rgba(11,26,74,.055);--trait:rgba(255,255,255,.9);--fil:rgba(11,26,74,.1);--vert:#0a8560;--rouge:#cc3350;--c:#2563ff;--part:30%;--pale:62%;--sombre:100%;
   --f:"Gantari",ui-sans-serif,system-ui,sans-serif;--sh:env(safe-area-inset-top,0px);--sb:max(env(safe-area-inset-bottom,0px) - 16px,0px)}
-:root[data-mode=nuit]{color-scheme:dark;--base:#070b18;--encre:#eef2ff;--doux:#a5b0d3;--bleu:#7ba6ff;--carton:rgba(12,18,38,.965);--plein:#0c1226;--verre:rgba(13,20,42,.9);--creux:rgba(170,195,255,.085);--trait:rgba(150,185,255,.15);--fil:rgba(170,195,255,.13);--vert:#4fdcac;--rouge:#ff8aa0;--part:24%}
+:root[data-mode=nuit]{color-scheme:dark;--base:#070b18;--encre:#eef2ff;--doux:#a5b0d3;--bleu:#7ba6ff;--carton:rgba(12,18,38,.965);--plein:#0c1226;--verre:rgba(13,20,42,.9);--creux:rgba(170,195,255,.085);--trait:rgba(150,185,255,.15);--fil:rgba(170,195,255,.13);--vert:#4fdcac;--rouge:#ff8aa0;--part:24%;--pale:100%;--sombre:52%}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{margin:0;color:var(--encre);font:500 15px/1.4 var(--f);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
