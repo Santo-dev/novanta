@@ -193,3 +193,5 @@ html.bande{--sb:0px}html{background:color-mix(in srgb,var(--c,var(--base)) 7%,va
 #mes .chips{margin-top:12px}.eq button{position:relative}.eq .et{position:absolute;top:5px;right:5px;width:16px;height:16px}
 :root{--contour:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='12.0,2.6 14.7,8.9 21.5,9.5 16.4,14.0 17.9,20.7 12.0,17.2 6.1,20.7 7.6,14.0 2.5,9.5 9.3,8.9' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .note.c{text-align:center}
+/* dates : le mois et l'année restent visibles à gauche pendant le défilement */
+.mo{flex:none}.mo>div{display:flex;gap:4px}.mo>span{position:sticky;left:-2px;display:inline-block;padding:0 12px 5px 4px;font-weight:800;font-size:14px;color:var(--encre)}
