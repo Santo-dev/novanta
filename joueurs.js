@@ -67,7 +67,12 @@ function enrichir(m, fi) {
   }
   m.actions = A.filter(x => x.eq); m.carte = m.actions.some(x => x.g !== 'but' && x.g !== 'corner' && x.x);
   m.gens = (fi.rosters || []).flatMap(t => (t.roster || []).filter(p => p.starter || p.subbedIn).map(p => ({ id: +p.athlete?.id, eq: +t.team?.id, n: p.athlete?.shortName || p.athlete?.displayName, no: p.jersey, s: aplatir(p.stats || []) })));
-  const s = fi.seasonseries?.[0]; if (s) m.serie = (s.events || []).filter(e => String(e.id) !== m.id && e.status === 'post').map(e => { const D = e.competitors.find(c => c.homeAway === 'home'), X = e.competitors.find(c => c.homeAway === 'away'); return { d: e.date, h: +D.team.id, a: +X.team.id, hs: +D.score, as: +X.score }; });
+  const s = lireSerie(m, fi); if (s) m.serie = s;
+}
+/* Derniers duels entre les deux clubs, du plus récent au plus ancien */
+function lireSerie(m, fi) {
+  const s = fi.seasonseries?.[0]; if (!s) return null;
+  return (s.events || []).filter(e => String(e.id) !== m.id && e.status === 'post').map(e => { const D = e.competitors.find(c => c.homeAway === 'home'), X = e.competitors.find(c => c.homeAway === 'away'); return { d: e.date, h: +D.team.id, a: +X.team.id, hs: +D.score, as: +X.score }; }).sort((a, b) => b.d.localeCompare(a.d));
 }
 const note = s => 4 * (s.but || 0) + 3 * (s.pas || 0) + (s.cad || 0) + .4 * (s.tir || 0) + .8 * (s.arr || 0) + .25 * (s.sub || 0) - 3 * (s.csc || 0) - (s.jau || 0) - 4 * (s.rou || 0);
 const faits = (s, max = 3) => [['but', 'but', 'buts'], ['pas', 'passe déc.', 'passes déc.'], ['arr', 'arrêt', 'arrêts'], ['cad', 'tir cadré', 'tirs cadrés'], ['tir', 'tir', 'tirs'], ['sub', 'faute subie', 'fautes subies']].filter(([k]) => s[k] > 0 && !(k === 'tir' && s.cad === s.tir)).slice(0, max).map(([k, u, p]) => `${s[k]} ${s[k] > 1 ? p : u}`).join(', ');
@@ -151,4 +156,45 @@ function repondre(id, q, nomC) {
   const L = [...joueurs.values()].filter(j => j.eq === id && j.s.but + j.s.pas > 0).sort((a, b) => b.s.but + b.s.pas - a.s.but - a.s.pas || b.s.but - a.s.but).slice(0, 6); if (!L.length) return { t: 'Les joueurs se chargent.', h: '', n: '' };
   const g = M.reduce((s, m) => s + moi(m)[0], 0), k = L[0];
   return { t: `${k.nn} : impliqué dans ${s1(k.s.but + k.s.pas, 'but')}${g >= k.s.but + k.s.pas ? ` sur ${g}` : ''}.`, L, n: 'Buts et passes décisives en championnat.' };
+}
+
+/* ---------- avant-match : ce qu'on sait avant le coup d'envoi. Un bloc sans données complètes disparaît ---------- */
+const avants = new Map();         // match → { quand, pret, serie, cinq }
+async function chargerAvant(m) {
+  if (!direct || m.etat !== 'pre') return; const o = avants.get(m.id) || {}; avants.set(m.id, o);
+  if (o.p) return o.p; if (o.pret && Date.now() - o.quand < 6e5) return;
+  const C = [m.h.id, m.a.id].filter(ligueDe);
+  return o.p = Promise.allSettled([
+    m.lg !== 'bel.cup' && json(API + m.lg + '/summary?event=' + m.id).then(fi => {
+      o.serie = lireSerie(m, fi) || [];
+      o.cinq = Object.fromEntries((fi.lastFiveGames || []).map(t => [+t.team?.id, (t.events || []).map(e => ({ d: e.gameDate, r: { W: 'V', L: 'D' }[e.gameResult] || 'N' })).sort((a, b) => a.d.localeCompare(b.d)).map(e => e.r)]));
+    }),
+    ...[...new Set(C.map(ligueDe))].flatMap(l => [chargerClassement(l), chargerSaison(l)]), ...C.map(id => effectif(id)), ...C.filter(id => AVEC_XG.includes(ligueDe(id))).map(chargerXg)
+  ]).then(() => { o.quand = Date.now(); o.pret = true; }).finally(() => { o.p = null; });
+}
+/* Matchs de championnat du club, seulement si on les a tous : sinon une série ou un bilan serait faux */
+const saisonComplete = id => { const M = saisonDe(id), p = place(id); return p && p.j > 0 && M.length === p.j ? M : []; };
+function avantMatch(m, court, ligne, couleurs) {
+  const o = avants.get(m.id) || {}, D = [[m.h, 0], [m.a, 1]], R = (M, id) => M.map(x => resultat(x, id)), B = [];
+  for (const [c] of D) {
+    const M = saisonComplete(c.id), r = R(M, c.id), n = f => { const i = r.findIndex(x => !f(x)); return i < 0 ? r.length : i; }, v = n(x => x === 'V'), inv = n(x => x !== 'D'), sans = n(x => x !== 'V');
+    if (v >= 3) B.push([v, `victoires de suite pour ${court(c)} en championnat`]); else if (inv >= 4) B.push([inv, `matchs de championnat sans défaite pour ${court(c)}`]); else if (sans >= 4) B.push([sans, `matchs de championnat sans victoire pour ${court(c)}`]);
+    const z = M.filter(x => (x.h.id === c.id ? x.a.s : x.h.s) === 0).length; if (M.length > 5 && z / M.length >= .4) B.push([z, `matchs sans encaisser sur ${M.length} pour ${court(c)}`]);
+  }
+  const S = o.serie || []; if (S.length > 1) { const r = S.map(s => (s.hs - s.as) * (s.h === m.h.id ? 1 : -1)), g = f => r.filter(f).length; B.push([`${g(x => x > 0)}-${g(x => !x)}-${g(x => x < 0)}`, `victoires, nuls, défaites de ${court(m.h)} lors des ${S.length} derniers duels`]); }
+  const F = D.map(([c]) => o.cinq?.[c.id]?.length ? o.cinq[c.id].slice(-5) : R(passes(c.id).slice(0, 5), c.id).reverse()), P = D.map(([c]) => place(c.id)), X = D.map(([c]) => xg.get(c.id)), L = [];
+  if (P[0]?.j && P[1]?.j) {
+    const [h, a] = P, par = (n, k) => { const x = h[k] / h.j, y = a[k] / a.j; L.push([n, x, y, vg(x, 1), vg(y, 1)]); };
+    if (ligueDe(m.h.id) === ligueDe(m.a.id)) L.push(['Points', h.pts, a.pts]); par('Buts marqués par match', 'bp'); par('Buts encaissés par match', 'bc');
+    if (X[0]?.avgExpectedGoals > 0 && X[1]?.avgExpectedGoals > 0) L.push(['Buts attendus par match (xG)', X[0].avgExpectedGoals, X[1].avgExpectedGoals, vg(X[0].avgExpectedGoals, 1), vg(X[1].avgExpectedGoals, 1)]);
+  }
+  const lieux = D.map(([c, i]) => { const M = saisonComplete(c.id).filter(x => (i ? x.a : x.h).id === c.id), q = { V: 0, N: 0, D: 0 }; R(M, c.id).forEach(r => q[r]++); return M.length ? `<div class="vnd"><b>${esc(court(c))} ${i ? 'à l’extérieur' : 'à domicile'}</b><p>${['V', 'N', 'D'].map(k => q[k] ? `<i class="${k}" style="flex:${q[k]}">${q[k]}</i>` : '').join('')}</p><small>${pts((q.V * 3 + q.N) / M.length)} par match</small></div>` : ''; });
+  const J = D.map(([c, i]) => [...joueurs.values()].filter(j => j.eq === c.id && j.s.but + j.s.pas > 0).sort((a, b) => b.s.but + b.s.pas - a.s.but - a.s.pas || b.s.but - a.s.but).slice(0, 3).map(j => ligne({ ...j, coul: couleurs[i] }, '', `${faits({ but: j.s.but, pas: j.s.pas })} en ${s1(j.s.mat, 'match')}`)).join(''));
+  const pas = { V: 'Victoire', N: 'Nul', D: 'Défaite' };
+  const h = (B.length ? `<div class="brefs">${B.map(([v, t]) => `<p><b>${v}</b><span>${esc(t)}</span></p>`).join('')}</div>` : '') +
+    (F[0].length && F[1].length ? `<h3 class="s">Leur forme</h3><div class="fm">${D.map(([c, i]) => `<div><b>${esc(court(c))}</b><span class="forme">${F[i].map(r => `<i class="r ${r}" title="${pas[r]}">${r}</i>`).join('')}</span></div>`).join('')}</div><p class="note">Cinq derniers matchs, le plus récent à droite.</p>` : '') +
+    (L.length ? `<h3 class="s">En championnat</h3><div class="st">${barres(L)}</div>` : '') + (lieux[0] && lieux[1] ? lieux.join('') : '') +
+    (J[0] && J[1] ? `<h3 class="s">Les plus décisifs</h3><ul class="lj">${J.join('')}</ul><p class="note">Buts et passes décisives en championnat. L’app ne sait pas encore qui est blessé ou suspendu.</p>` : '') +
+    (S.length ? `<h3 class="s">Derniers duels</h3><ul class="dl">${S.slice(0, 5).map(s => { const c = id => id === m.h.id ? m.h : m.a, w = s.hs - s.as; return `<li><time>${fmt(new Date(s.d), { day: 'numeric', month: 'short', year: 'numeric' })}</time><span class="${w < 0 ? 'p' : ''}">${esc(court(c(s.h)))}</span><strong>${s.hs}-${s.as}</strong><span class="${w > 0 ? 'p' : ''}">${esc(court(c(s.a)))}</span></li>`; }).join('')}</ul>` : '');
+  return h + (direct && !o.pret ? '<p class="note" role="status">Les stats d’avant-match se chargent…</p>' : '');
 }

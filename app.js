@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=25';
+import { creer, monde } from './monde.js?v=26';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -141,7 +141,7 @@ function fiche(m) {
   const apres = (m.carte ? dual + carteTirs(m) + '</div>' : '') + (vue.length ? `<h3 class="s">En vue</h3><ul class="lj">${vue.map(p => ligneJ({ id: p.id, eq: p.eq, lg: ligueDe(p.eq), nn: p.n, no: p.no, coul: cc[p.eq === m.h.id ? 0 : 1] }, '', faits(p.s))).join('')}</ul><p class="note">Choix de l’app d’après les buts, passes, tirs, arrêts et cartons.</p>` : '');
   const vid = videoMatch(m), vrai = vid && videos[m.id];
   return scoreHaut(m) + (vrai ? vid : '') + `<div class="duo t">${G.length ? `<button class="btn${vrai ? '' : ' p'}" data-but="0">${I.play}Les buts</button>` : ''}${m.comp?.h && m.comp?.a ? `<button class="btn" data-compo>${I.compo}Le onze</button>` : ''}<button class="btn${G.length || vrai ? '' : ' p'}" data-stadem>${I.stade}Le stade</button></div>` + (vrai ? '' : vid) +
-    plus + temps(m) + (G.length || m.etat === 'pre' ? '' : `<p class="note">${!(m.h.s + m.a.s) ? m.sans ? 'Le score arrive dès que la source le donne.' : m.etat === 'in' ? 'Pas encore de but.' : 'Pas de but dans ce match.' : m.lg === 'bel.cup' ? 'Les buteurs ne sont pas fournis pour la coupe de Belgique.' : 'Le détail des buts se charge dans la version en ligne.'}</p>`) +
+    (m.etat === 'pre' ? dual + avantMatch(m, court, ligneJ, cc) + '</div>' : '') + plus + temps(m) + (G.length || m.etat === 'pre' ? '' : `<p class="note">${!(m.h.s + m.a.s) ? m.sans ? 'Le score arrive dès que la source le donne.' : m.etat === 'in' ? 'Pas encore de but.' : 'Pas de but dans ce match.' : m.lg === 'bel.cup' ? 'Les buteurs ne sont pas fournis pour la coupe de Belgique.' : 'Le détail des buts se charge dans la version en ligne.'}</p>`) +
     apres + (m.tous ? dual + statsMatch(m) + '</div>' : m.st ? `<h3 class="s">Statistiques</h3><div class="st" style="${deuxClubs(m)}">${noms.map((n, i) => { const a = m.st[0][i], b = m.st[1][i], u = i ? '' : ' %'; return `<div><span>${i ? a : Math.round(a)}${u}</span><span>${n}</span><span>${i ? b : 100 - Math.round(a)}${u}</span><p><i style="width:${a / (a + b || 1) * 100}%"></i><i style="width:${b / (a + b || 1) * 100}%"></i></p></div>`; }).join('')}</div>` : '') +
     `<p class="note">${COMPET[m.lg]}${TOURS[m.lg] ? ', ' + tour(m).toLowerCase() : ''}. ${dlong(m)}, ${hh(m)}${m.stade ? '. ' + esc(m.stade) : ''}</p>`;
 }
@@ -366,7 +366,7 @@ function noterOrdre() {
   R.addEventListener('keydown', e => { const p = e.target.closest?.('.pg'), li = p?.closest('li'); if (!li || !['ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); const v = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling; if (v) { e.key === 'ArrowUp' ? li.after(v) : li.before(v); noterOrdre(); } });
 }
 /* ---------- actions ---------- */
-async function ouvrirMatch(id) { aller({ e: 'match', m: id }); try { await completer(parId.get(id)); if (ici.e === 'match' && ici.m === id) dessiner(); } catch {} }
+async function ouvrirMatch(id) { aller({ e: 'match', m: id }); const voir = () => ici.e === 'match' && ici.m === id && dessiner(); await Promise.allSettled([completer(parId.get(id)).then(voir), chargerAvant(parId.get(id)).then(voir)]); }
 async function poser1(club, q) {
   const s = { e: 'question', club, q }; if (ici.e === 'question') { ici = s; dessiner(true); } else aller(s);
   await Promise.allSettled([q === 'chance' ? chargerXg(club) : chargerSaison(ligueDe(club)), q === 'qui' && effectif(club)]); s.pret = true; if (ici === s) dessiner();
@@ -521,7 +521,7 @@ async function actualiser() {
   try { await charger(sel, true); if (sel !== auj) await charger(auj, true); dernierMaj = new Date(); direct = true; } catch { return; }
   await ouverte;
   await Promise.allSettled([completerFavs(), chargerBelge(), ...FAVS.map(l => chargerClassement(l.k))]); suivreIci();
-  if (ici.m) await completer(parId.get(ici.m)).catch(() => {});
+  if (ici.m) { await completer(parId.get(ici.m)).catch(() => {}); await chargerAvant(parId.get(ici.m)).catch(() => {}); }
   const montrer = () => ['vestiaire', 'matchs', 'match'].includes(ici.e) && !doigt && dessiner();
   montrer(); if (!rattrape) { rattrape = true; await rattraper(); montrer(); }
 }
