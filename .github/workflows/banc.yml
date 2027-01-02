@@ -1,0 +1,20 @@
+name: Banc d'essai
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/banc.yml']
+permissions:
+  contents: write
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir sortie && node robot/banc.mjs sortie/histoire.json
+      - env:
+          JETON: ${{ github.token }}
+        run: |
+          cd sortie && git init -q && git add histoire.json
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Histoire"
+          git push -qf "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}" HEAD:banc
