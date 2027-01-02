@@ -12,7 +12,7 @@ export function lireFeuille(fi, eq, noms) {
   const t = (fi.rosters || []).find(r => +r.team?.id === eq), R = t?.roster || [], s = [], b = [], e = []; if (R.filter(p => p.starter).length !== 11) return null;
   for (const p of R) { const id = +p.athlete?.id; if (!id) continue; if (noms) noms[id] = [p.athlete.shortName || p.athlete.displayName, p.jersey || '']; if (p.starter) s.push([id, p.position?.abbreviation || '']); else { b.push(id); if (p.subbedIn) e.push(id); } }
   const K = x => [...new Set((fi.keyEvents || []).filter(v => x.test(v.type?.type || '') && +v.team?.id === eq).map(v => +v.participants?.[0]?.athlete?.id).filter(Boolean))];
-  return s.length === 11 ? { f: t.formation || '', s, b, e, y: K(/^yellow-card$/), r: K(/red/) } : null;
+  return s.length === 11 ? { f: t.formation || '', s, b, e, y: K(/^yellow-card$/), r: K(/^(red-card|yellow-red-card|second-yellow)/) } : null;
 }
 /* Ajoute les matchs terminés qui manquent */
 export async function completerHistoire(S, cal, max = 4000) {
