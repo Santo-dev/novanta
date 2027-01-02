@@ -1,4 +1,4 @@
-name: Banc d'essai 5
+name: Banc d'essai 6
 on:
   push:
     branches: [main]
