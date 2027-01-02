@@ -161,7 +161,12 @@ const RELEVE = 'https://sports.core.api.espn.com/v2/sports/soccer/leagues/', sui
 const cleBut = (m, e) => m.id + '|' + e.mn + '|' + e.eq + '|' + e.j;
 /* ESPN publie avec quelques minutes de retard puis corrige : la première version est relue, puis gardée six heures après le coup d'envoi */
 const definitif = m => Date.now() - new Date(m.date) > 6 * 36e5;
-const poserSuite = (e, s) => { if (s.tir) e.tir = s.tir; if (s.buteur) e.buteur = s.buteur; e.jeu = s.L; return s.L; };
+/* Montage façon résumé vidéo (choix de Santo, 2 janvier 2027) : une passe, la passe décisive, le but. L'action complète reste dans suites. Si le passeur officiel est plus loin (remise ou rebond après lui), on part de lui. loin : l'action venait de sa moitié de terrain */
+function montage(L, passeur) {
+  let i = Math.max(0, L.length - 2); if (passeur && L.length > 2 && !L.slice(i).some(q => q.nom && memes(q.nom, passeur))) { const k = L.findLastIndex(q => q.nom && memes(q.nom, passeur)); if (k >= 0) i = k; }
+  return i ? L.slice(i).map((q, k) => k ? q : { ...q, loin: L[0].x < 50 }) : L;
+}
+const poserSuite = (e, s) => { if (s.tir) e.tir = s.tir; if (s.buteur) e.buteur = s.buteur; return e.jeu = montage(s.L, e.x); };
 function suiteDuBut(m, e, relire) {
   const k = cleBut(m, e); if (m.lg === 'bel.cup') return Promise.resolve(e.jeu = []); const v = suites.get(k);
   if (v?.s && !e.jeu) poserSuite(e, v.s);   // en direct, les buts sont recréés à chaque mise à jour : on leur rend leur action
