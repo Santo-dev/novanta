@@ -32,6 +32,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Maillots : une seule surface lisse (`vol` dans `monde.js`), épaules pleines comme portées, une coupe par col (rond, v, polo).
 - Couleurs des deux clubs d'un match (barres, tirs, ligne du temps, « En vue », listes) : toujours par `couleursMatch` / `deuxClubs` (`app.js`), jamais `teinte` directement. Si elles sont trop proches, elles reprennent celles des maillots montrés en haut (`tenuesMatch`).
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
+- Matchs, filtre « Tout » : les matchs des clubs favoris d'abord (« Mes équipes »), avant le direct et les championnats, jamais en double. Étoile bleue à facettes (`ETOILE`) à côté du nom d'un favori, dans toutes les listes de matchs.
 - Avant-match (`chargerAvant`, `avantMatch` dans `joueurs.js`) : forme, championnat, domicile ou extérieur, plus décisifs, derniers duels. Séries et bilans seulement si tous les matchs de championnat du club sont chargés (`saisonComplete`) ; sinon le bloc disparaît. Les absents ne sont pas connus, l'écran le dit.
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
