@@ -381,10 +381,10 @@ function lireTirs() {
 }
 lireInstantane(); lireParcours(); lireDetails(); lireCompos(); lireClassements(); lireTirs();
 
-/* ---------- onze probables : liste tenue par le robot (robot/onze.mjs), presse en Serie A, estimation ailleurs ---------- */
-let onze = {}, ditOnze = '', surOnze = () => {};
+/* ---------- onze probables : liste tenue par le robot (robot/onze.mjs), même calcul dans tous les championnats ---------- */
+let onze = {}, fiab = {}, ditOnze = '', surOnze = () => {};
 async function chargerOnze() {
-  if (document.hidden) return; try { const r = await fetch('https://raw.githubusercontent.com/Santo-dev/novanta/onze/onze.json'); if (!r.ok) return; const d = await r.json(); if (d.maj === ditOnze) return; ditOnze = d.maj; onze = d.m || {}; surOnze(); } catch { }
+  if (document.hidden) return; try { const r = await fetch('https://raw.githubusercontent.com/Santo-dev/novanta/onze/onze.json'); if (!r.ok) return; const d = await r.json(); if (d.maj === ditOnze) return; ditOnze = d.maj; onze = d.m || {}; fiab = d.fiab || {}; surOnze(); } catch { }
 }
 chargerOnze(); setInterval(chargerOnze, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) chargerOnze(); });
 const probable = m => m.etat === 'pre' && !(m.comp?.h && m.comp?.a) ? onze[m.id] : null;

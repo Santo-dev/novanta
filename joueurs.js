@@ -174,7 +174,7 @@ async function chargerAvant(m) {
 }
 /* Matchs de championnat du club, seulement si on les a tous : sinon une série ou un bilan serait faux */
 const saisonComplete = id => { const M = saisonDe(id), p = place(id); return p && p.j > 0 && M.length === p.j ? M : []; };
-function avantMatch(m, court, ligne, couleurs) {
+function avantMatch(m, court, ligne, couleurs, K) {
   const o = avants.get(m.id) || {}, D = [[m.h, 0], [m.a, 1]], R = (M, id) => M.map(x => resultat(x, id)), B = [];
   for (const [c] of D) {
     const M = saisonComplete(c.id), r = R(M, c.id), n = f => { const i = r.findIndex(x => !f(x)); return i < 0 ? r.length : i; }, v = n(x => x === 'V'), inv = n(x => x !== 'D'), sans = n(x => x !== 'V');
@@ -189,22 +189,25 @@ function avantMatch(m, court, ligne, couleurs) {
     if (X[0]?.avgExpectedGoals > 0 && X[1]?.avgExpectedGoals > 0) L.push(['Buts attendus par match (xG)', X[0].avgExpectedGoals, X[1].avgExpectedGoals, vg(X[0].avgExpectedGoals, 1), vg(X[1].avgExpectedGoals, 1)]);
   }
   const lieux = D.map(([c, i]) => { const M = saisonComplete(c.id).filter(x => (i ? x.a : x.h).id === c.id), q = { V: 0, N: 0, D: 0 }; R(M, c.id).forEach(r => q[r]++); return M.length ? `<div class="vnd"><b>${esc(court(c))} ${i ? 'à l’extérieur' : 'à domicile'}</b><p>${['V', 'N', 'D'].map(k => q[k] ? `<i class="${k}" style="flex:${q[k]}">${q[k]}</i>` : '').join('')}</p><small>${pts((q.V * 3 + q.N) / M.length)} par match</small></div>` : ''; });
-  const J = D.map(([c, i]) => [...joueurs.values()].filter(j => j.eq === c.id && j.s.but + j.s.pas > 0).sort((a, b) => b.s.but + b.s.pas - a.s.but - a.s.pas || b.s.but - a.s.but).slice(0, 3).map(j => ligne({ ...j, coul: couleurs[i] }, '', `${faits({ but: j.s.but, pas: j.s.pas })} en ${s1(j.s.mat, 'match')}${horsOnze(m, i, j) ? '<b class="hors">Pas dans le onze probable</b>' : ''}`)).join(''));
+  const J = D.map(([c, i]) => [...joueurs.values()].filter(j => j.eq === c.id && j.s.but + j.s.pas > 0).sort((a, b) => b.s.but + b.s.pas - a.s.but - a.s.pas || b.s.but - a.s.but).slice(0, 3).map(j => ligne({ ...j, coul: couleurs[i] }, '', `${faits({ but: j.s.but, pas: j.s.pas })} en ${s1(j.s.mat, 'match')}${absent(m, i, j) ? `<b class="hors">${absent(m, i, j)}</b>` : ''}`)).join(''));
   const pas = { V: 'Victoire', N: 'Nul', D: 'Défaite' }, O = probable(m);
   const h = (B.length ? `<div class="brefs">${B.map(([v, t]) => `<p><b>${v}</b><span>${esc(t)}</span></p>`).join('')}</div>` : '') +
-    blocOnze(m, court) + (F[0].length && F[1].length ? `<h3 class="s">Leur forme</h3><div class="fm">${D.map(([c, i]) => `<div><b>${esc(court(c))}</b><span class="forme">${F[i].map(r => `<i class="r ${r}" title="${pas[r]}">${r}</i>`).join('')}</span></div>`).join('')}</div><p class="note">Cinq derniers matchs, le plus récent à droite.</p>` : '') +
+    blocOnze(m, court, K) + (F[0].length && F[1].length ? `<h3 class="s">Leur forme</h3><div class="fm">${D.map(([c, i]) => `<div><b>${esc(court(c))}</b><span class="forme">${F[i].map(r => `<i class="r ${r}" title="${pas[r]}">${r}</i>`).join('')}</span></div>`).join('')}</div><p class="note">Cinq derniers matchs, le plus récent à droite.</p>` : '') +
     (L.length ? `<h3 class="s">En championnat</h3><div class="st">${barres(L)}</div>` : '') + (lieux[0] && lieux[1] ? lieux.join('') : '') +
-    (J[0] && J[1] ? `<h3 class="s">Les plus décisifs</h3><ul class="lj">${J.join('')}</ul><p class="note">Buts et passes décisives en championnat.${O?.q === 'presse' ? '' : ' L’app ne sait pas qui est blessé ou suspendu.'}</p>` : '') +
+    (J[0] && J[1] ? `<h3 class="s">Les plus décisifs</h3><ul class="lj">${J.join('')}</ul><p class="note">Buts et passes décisives en championnat.${O?.q === 'presse' ? '' : ' L’app ne sait pas qui est blessé.'}</p>` : '') +
     (S.length ? `<h3 class="s">Derniers duels</h3><ul class="dl">${S.slice(0, 5).map(s => { const c = id => id === m.h.id ? m.h : m.a, w = s.hs - s.as; return `<li><time>${fmt(new Date(s.d), { day: 'numeric', month: 'short', year: 'numeric' })}</time><span class="${w < 0 ? 'p' : ''}">${esc(court(c(s.h)))}</span><strong>${s.hs}-${s.as}</strong><span class="${w > 0 ? 'p' : ''}">${esc(court(c(s.a)))}</span></li>`; }).join('')}</ul>` : '');
   return h + (direct && !o.pret ? '<p class="note" role="status">Les stats d’avant-match se chargent…</p>' : '');
 }
 /* ---------- onze probable ---------- */
 const sansIni = n => n.replace(/^\S\.\s/, '');
-/* Un joueur que la presse ne met ni dans le onze, ni en balance */
-const horsOnze = (m, i, j) => { const o = probable(m); if (o?.q !== 'presse') return false; const c = o[i ? 'a' : 'h']; return !c.j.some(x => x[3] === j.id) && !c.d.some(d => d.includes(j.n)); };
-const doutes = o => [...o.h.d, ...o.a.d].map(([a, b]) => `${esc(sansIni(a))} ou ${esc(sansIni(b))}`);
-const sourceOnze = o => o.q === 'presse' ? `Noms repris de ${o.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' et ')}. Le vrai onze le remplace dès qu’il est connu.` : 'Estimé par l’app d’après les trois derniers onze de chaque club, sans tenir compte des blessés. En moyenne, 8 titulaires sur 11 sont les bons. Le vrai onze le remplace dès qu’il est connu.';
-function blocOnze(m, court) {
-  const o = probable(m); if (!o) return ''; const F = feuille(m), D = doutes(o);
-  return `<h3 class="s">Onze probable</h3><div class="op">${[['h', m.h], ['a', m.a]].map(([k, c]) => `<div><b>${esc(court(c))}<small>${esc(F[k].f)}</small></b>${lignesDe(F[k]).reverse().map(l => `<p>${l.map(x => `<span>${esc(sansIni(x.n))}</span>`).join('')}</p>`).join('')}</div>`).join('')}</div>${D.length ? `<p class="dt"><b>À confirmer</b> ${D.join(', ')}</p>` : ''}<p class="note">${sourceOnze(o)}</p>`;
+/* Un joueur décisif annoncé absent : suspendu d'après les cartons, ou laissé de côté par le onze probable quand une source de presse y participe */
+const absent = (m, i, j) => { const o = probable(m), c = o?.[i ? 'a' : 'h']; if (!c) return ''; return c.sus?.includes(j.id) ? 'Sans doute suspendu' : o.q === 'presse' && !c.j.some(x => x[3] === j.id) && !c.d.some(d => d[3] === j.id) ? 'Pas dans le onze probable' : ''; };
+const surOnzeDit = o => fiab[o.lg] ? `${String(fiab[o.lg]).replace('.', ',')} bons titulaires sur 11 en moyenne` : '';
+/* Le terrain vu d'en haut, comme en 3D : domicile en bas, extérieur en haut. Anneau en pointillé : poste disputé, avec l'autre nom dessous */
+function blocOnze(m, court, K) {
+  const o = probable(m); if (!o) return ''; const F = feuille(m);
+  const camp = (k, c, t) => { const L = lignesDe(F[k]).map(l => k === 'a' ? [...l].reverse() : l), D = new Map(o[k].d.map(d => [d[2], d[1]])); if (k === 'h') L.reverse();
+    return `<div class="cp" style="--m:#${t[0]};--n:#${clair(t[0]) ? '16161a' : 'ffffff'}">${L.map(l => `<p>${l.map(x => `<span class="${D.has(x.id) ? 'di' : ''}"><i>${esc(x.no || '')}</i><b>${esc(sansIni(x.n))}</b>${D.has(x.id) ? `<small>ou ${esc(sansIni(D.get(x.id)))}</small>` : ''}</span>`).join('')}</p>`).join('')}</div>`; };
+  const nom = (k, c) => `<div class="eq">${img(c)}<b>${esc(court(c))}</b><small>${esc(F[k].f)}</small></div>`;
+  return `<h3 class="s">Onze probable</h3><button class="ter" data-compo aria-label="Voir le onze probable en 3D">${nom('a', m.a)}<div class="pel">${camp('a', m.a, K[1])}${camp('h', m.h, K[0])}</div>${nom('h', m.h)}</button><p class="note">Estimation de l’app${o.src.length ? `, avec ${o.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' et ')}` : ''}. ${surOnzeDit(o)}${surOnzeDit(o) ? '. ' : ''}Le vrai onze la remplace dès qu’il est connu.</p>`;
 }
