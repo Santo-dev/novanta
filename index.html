@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gantari:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <script>/* thème : choix enregistré, sinon celui de l'appareil */
 {const R=document.documentElement;let p='auto';try{p=JSON.parse(localStorage.getItem('novanta')||'{}').theme||'auto'}catch{}
 const h=R.dataset.theme;const bande=()=>{const e=screen.height-innerHeight,s=parseFloat(getComputedStyle(document.querySelector('header')).paddingTop)-10;R.classList.toggle('bande',!!navigator.standalone&&innerHeight>innerWidth&&e>20&&e<100&&s>20)};
@@ -22,14 +22,14 @@ addEventListener('resize',bande);addEventListener('pageshow',()=>{for(const t of
 if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)').matches))R.dataset.mode='nuit'}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body data-ecran="vestiaire" class="ferme">
+<body data-ecran="matchs" class="ferme">
 <div id="intro" aria-hidden="true"><i class="nappe"></i><i class="fil"></i><div class="marque"><svg class="t1" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path d="M9 27H20V32H9Z"/></g></svg><svg class="t2" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path d="M3 38.500H20V43.500H3Z"/></g></svg><svg class="n9" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M42 5H58C67 5 73 11 73 20V38C73 56 62 67 44 67H25V54.500H43C53 54.500 58 50 59 43C56 45 53 46 49 46H42C31 46 25 40 25 29V22C25 11 31 5 42 5ZM44 17C40.500 17 39 18.500 39 22V29C39 32.500 40.500 34 44 34H54C57.500 34 59 32.500 59 29V22C59 18.500 57.500 17 54 17Z"/></g></svg><svg class="n0" viewBox="8 3 140 68"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M97 5H112C123 5 129 11 129 22V50C129 61 123 67 112 67H97C86 67 80 61 80 50V22C80 11 86 5 97 5ZM99 17.500C95.500 17.500 94 19 94 22.500V49.500C94 53 95.500 54.500 99 54.500H110C113.500 54.500 115 53 115 49.500V22.500C115 19 113.500 17.500 110 17.500Z"/></g></svg></div></div>
 <div id="fond" aria-hidden="true"><b id="geant"></b></div>
 <canvas id="scene" aria-label="Vue 3D"></canvas>
 <div id="voile" aria-hidden="true"></div>
 <header>
   <button class="rond" id="retour" aria-label="Retour" hidden><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-  <button id="logo" aria-label="Novanta, retour au vestiaire"><svg viewBox="8 3 140 68" aria-hidden="true"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M42 5H58C67 5 73 11 73 20V38C73 56 62 67 44 67H25V54.500H43C53 54.500 58 50 59 43C56 45 53 46 49 46H42C31 46 25 40 25 29V22C25 11 31 5 42 5ZM44 17C40.500 17 39 18.500 39 22V29C39 32.500 40.500 34 44 34H54C57.500 34 59 32.500 59 29V22C59 18.500 57.500 17 54 17Z"/><path fill-rule="evenodd" d="M97 5H112C123 5 129 11 129 22V50C129 61 123 67 112 67H97C86 67 80 61 80 50V22C80 11 86 5 97 5ZM99 17.500C95.500 17.500 94 19 94 22.500V49.500C94 53 95.500 54.500 99 54.500H110C113.500 54.500 115 53 115 49.500V22.500C115 19 113.500 17.500 110 17.500Z"/><path d="M9 27H20V32H9Z"/><path d="M3 38.500H20V43.500H3Z"/></g></svg></button>
+  <button id="logo" aria-label="Novanta, retour aux matchs du jour"><svg viewBox="8 3 140 68" aria-hidden="true"><g transform="translate(20 0) skewX(-15)"><path fill-rule="evenodd" d="M42 5H58C67 5 73 11 73 20V38C73 56 62 67 44 67H25V54.500H43C53 54.500 58 50 59 43C56 45 53 46 49 46H42C31 46 25 40 25 29V22C25 11 31 5 42 5ZM44 17C40.500 17 39 18.500 39 22V29C39 32.500 40.500 34 44 34H54C57.500 34 59 32.500 59 29V22C59 18.500 57.500 17 54 17Z"/><path fill-rule="evenodd" d="M97 5H112C123 5 129 11 129 22V50C129 61 123 67 112 67H97C86 67 80 61 80 50V22C80 11 86 5 97 5ZM99 17.500C95.500 17.500 94 19 94 22.500V49.500C94 53 95.500 54.500 99 54.500H110C113.500 54.500 115 53 115 49.500V22.500C115 19 113.500 17.500 110 17.500Z"/><path d="M9 27H20V32H9Z"/><path d="M3 38.500H20V43.500H3Z"/></g></svg></button>
   <p id="titre"></p>
   <button class="rond" id="son" aria-label="Activer l’ambiance du stade" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="ondes" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="muet" d="m16 10 4 4M20 10l-4 4"/></svg></button>
   <button class="rond" id="mode" aria-label="Passer en mode nuit"><svg class="lune" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="soleil" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg></button>
@@ -44,16 +44,16 @@ if(p==='nuit'||p==='auto'&&(h?h==='dark':matchMedia('(prefers-color-scheme:dark)
   <button data-aller="classement"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20v-6h4.700M9.700 20V6h4.600v14M14.300 11H19v9"/></svg>Classement</button>
 </nav>
 <dialog id="reglages"></dialog>
-<script src="data.js?v=24"></script>
-<script src="matchs.js?v=24"></script>
+<script src="data.js?v=25"></script>
+<script src="matchs.js?v=25"></script>
 <script src="logos.js"></script>
-<script src="kits.js?v=24"></script>
-<script src="stades.js?v=24"></script>
-<script src="stades-europe.js?v=24"></script>
-<script src="coupes.js?v=24"></script>
-<script src="europe.js?v=24"></script>
-<script src="donnees.js?v=24"></script>
-<script src="joueurs.js?v=24"></script>
-<script type="module" src="app.js?v=24"></script>
+<script src="kits.js?v=25"></script>
+<script src="stades.js?v=25"></script>
+<script src="stades-europe.js?v=25"></script>
+<script src="coupes.js?v=25"></script>
+<script src="europe.js?v=25"></script>
+<script src="donnees.js?v=25"></script>
+<script src="joueurs.js?v=25"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

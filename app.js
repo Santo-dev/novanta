@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=24';
+import { creer, monde } from './monde.js?v=25';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -30,7 +30,7 @@ function couleursMatch(m) {
 const deuxClubs = m => { const [h, a] = couleursMatch(m); return `--c1:${h};--c2:${a}`; };
 
 /* ---------- navigation ---------- */
-let ici = { e: 'vestiaire', l: 'favoris', i: 1 }, pile = [], tAide;
+let ici = { e: 'matchs' }, pile = [], tAide;
 const RACINES = ['vestiaire', 'matchs', 'joueurs', 'classement'], AVANT = { match: 'matchs', joueur: 'joueurs', duel: 'joueurs' };
 const PLEIN = ['stade', 'buts', 'compo'];
 function aide(t) { const a = $('aide'); clearTimeout(tAide); a.textContent = t; a.classList.toggle('on', !!t); if (t) tAide = setTimeout(() => a.classList.remove('on'), 4200); }
@@ -106,6 +106,7 @@ function ligneMatch(m, date) {
 }
 const joursConnus = () => [...cache].filter(([, o]) => Object.entries(o).some(([k, v]) => k.includes('.') && v.length)).map(([j]) => j).sort();
 const visibles = () => rangees().filter(l => filtre === 'tout' || filtre === l.k);
+let enVedette;
 const vedette = () => { const M = estCoupe(filtre) ? toursDe(filtre).flatMap(t => t.M) : visibles().flatMap(matchsDe).sort((a, b) => (b.etat === 'in') - (a.etat === 'in')); return M.find(m => favIds().some(i => i === m.h.id || i === m.a.id)) || M[0]; };
 const duel3D = m => { const [h, a] = tenuesMatch(m); monde.scene('vestiaire'); monde.maillots([kit(m.h.id, { tenue: h, dosNum: '' }, m.h.n), kit(m.a.id, { tenue: a, dosNum: '' }, m.a.n)], 'duel'); };
 function titreJour() { const d = Math.round((jour(sel) - jour(vrai())) / 864e5), t = fmt(jour(sel), { weekday: 'long', day: 'numeric', month: 'long' }); return { 0: 'Aujourd’hui', 1: 'Demain', '-1': 'Hier' }[d] || maj1(t); }
@@ -265,7 +266,9 @@ const ECRANS = {
     const chips = `<div class="chips" role="group" aria-label="Compétition">${[['tout', 'Tout'], ...rangees().map(l => [l.k, PRO[l.k] || l.n])].map(([k, t]) => `<button data-filtre="${k}" aria-pressed="${filtre === k}">${logoComp(k)}${t}</button>`).join('')}</div>`;
     if (estCoupe(filtre)) return coupe(neuf, chips);
     const v = vedette(), J = Array.from({ length: 76 }, (_, i) => plus(vrai(), i - 30)), live = sel === vrai() && filtre === 'tout' ? enDirect().filter(m => LIGUES.some(l => matchsDe(l).includes(m) || !(cache.get(sel)?.[m.lg] || []).includes(m))) : [], blocs = visibles().map(l => [l, matchsDe(l).filter(m => !live.includes(m))]).filter(b => b[1].length), con = joursConnus(), av = con.filter(j => j < sel).pop(), ap = con.find(j => j > sel);
-    if (v) { if (neuf) duel3D(v); teinter(v.h.id, ''); } else if (neuf) { monde.scene('vestiaire'); monde.maillots(clubs('favoris').map(kitClub), 'rail', 0); teinter(clubs('favoris')[0], ''); }
+    /* Le direct peut apporter un autre match vedette : les maillots suivent */
+    const autre = neuf || enVedette !== v?.id; enVedette = v?.id;
+    if (v) { if (autre) duel3D(v); teinter(v.h.id, ''); } else if (autre) { monde.scene('vestiaire'); monde.maillots(clubs('favoris').map(kitClub), 'rail', 0); teinter(clubs('favoris')[0], ''); }
     const absent = !direct && !cache.has(sel) && aMatch(sel), bt = j => j ? `<button class="btn p" data-j="${j}">${maj1(fmt(jour(j), { weekday: 'long', day: 'numeric', month: 'long' }))}</button>` : '';
     const sx = C.querySelector('.jours')?.scrollLeft;
     C.innerHTML = `${chips}<div class="jours">${J.map(j => `<button data-j="${j}" class="${aMatch(j) ? 'm' : ''}${j === vrai() ? ' v' : ''}" aria-pressed="${j === sel}" aria-label="${fmt(jour(j), { weekday: 'long', day: 'numeric', month: 'long' })}">${fmt(jour(j), { weekday: 'short' }).replace('.', '')}<b>${jour(j).getDate()}</b><i></i></button>`).join('')}</div><div class="tete"><h2>${titreJour()}</h2>${sel !== vrai() ? '<button class="lien" data-j="' + vrai() + '">Aujourd’hui</button>' : ''}</div>` +
@@ -375,7 +378,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.aller && d.aller === ici.e && F.scrollTop > 20) ouvert1 ? monter(false) : glisser(0);
   else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : d.aller === 'joueurs' ? { e: 'joueurs', l: 'favoris', k: 'but', i: 0 } : { e: 'classement', l: pros()[0][0] });
-  else if (b.id === 'logo') aller({ e: 'vestiaire', l: 'favoris', i: 1 });
+  else if (b.id === 'logo') { if (sel !== vrai()) { sel = vrai(); } filtre = 'tout'; aller({ e: 'matchs' }); }
   else if (b.id === 'retour') reculer();
   else if (b.id === 'poignee') ouvert1 ? monter(F.scrollTop <= 20) : glisser(F.scrollTop > 20 ? 0 : cran());
   else if (b.id === 'mode') { prefs.theme = nuit() ? 'jour' : 'nuit'; garder(); theme(); }
@@ -486,7 +489,7 @@ sombre.addEventListener('change', theme); const oTheme = new MutationObserver(th
 /* ---------- ouverture : le logo se dessine, ses traits deviennent la barre du portant, les maillots arrivent, puis les infos ---------- */
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));
 async function ouvrir() {
-  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); aide(large() ? 'Glisse le portant, touche un maillot' : 'Glisse pour changer, touche pour retourner'); };
+  const O = $('intro'), debut = performance.now(), fini = () => { O?.remove(); B.classList.remove('ferme', 'arrive'); };
   if (!O || location.hash === '#test' || matchMedia('(prefers-reduced-motion:reduce)').matches) return fini();
   let passer; const touche = new Promise(ok => { passer = ok; }); O.addEventListener('pointerdown', passer, { once: true });
   /* Tout se prépare derrière le logo : police, écussons, textures */
@@ -527,5 +530,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) monde
 setInterval(() => { if (direct && !document.hidden && Object.values(cache.get(vrai()) || {}).flat().some(m => m?.etat === 'in' || m?.etat === 'pre' && new Date(m.date) < Date.now())) actualiser(); }, 3e4);
 
 try { creer($('scene')); monde.gestes($('vide')); } catch (x) { $('fond').insertAdjacentHTML('beforeend', '<p class="panne">La 3D n’est pas disponible sur cet appareil.</p>'); }
-theme(); aller({ e: 'vestiaire', l: 'favoris', i: 1 }); const ouverte = ouvrir().catch(() => { $('intro')?.remove(); B.classList.remove('ferme', 'arrive'); }); document.fonts?.ready.then(mesurer); actualiser(); verifier();
+theme(); aller({ e: 'matchs' }); const ouverte = ouvrir().catch(() => { $('intro')?.remove(); B.classList.remove('ferme', 'arrive'); }); document.fonts?.ready.then(mesurer); actualiser(); verifier();
 if (location.hash === '#test') window.novanta = { monde, aller, get ici() { return ici; } };
