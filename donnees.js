@@ -17,7 +17,7 @@ const LIGUES = [
   { k: 'bel.cup', n: 'Coupe de Belgique', src: ['bel.cup'] },
   { k: 'coupes', n: 'Europe', src: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'] }
 ];
-/* Les trois premiers ont une équipe favorite ; les autres championnats (europe.js) se chargent quand on les ouvre */
+/* Les trois premiers sont chargés dès l'ouverture ; les autres championnats (europe.js) quand on les ouvre, ou s'ils ont un club favori */
 const FAVS = LIGUES.slice(0, 3), CHAMPS = LIGUES.filter(l => TEAMS[l.k]);
 const COMPET = { ...Object.fromEntries(CHAMPS.map(l => [l.k, l.n])), 'ita.1': 'Serie A', 'ita.2': 'Serie B', 'bel.1': 'Jupiler Pro League', 'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'ita.coppa_italia': 'Coupe d’Italie', 'bel.cup': 'Coupe de Belgique', 'ita.super_cup': 'Supercoppa' };
 const NOMS = Object.assign({ 131556: 'À désigner' }, ...Object.values(TEAMS), ...Object.entries(PETITS_CLUBS).map(([id, [n]]) => ({ [9e7 + +id]: n })));
@@ -36,7 +36,9 @@ const garder = () => { try { localStorage.setItem('novanta', JSON.stringify(pref
 /* Ordre des compétitions, choisi dans les réglages. Par défaut, un ordre neutre pour tout le monde : coupes d'Europe, premières divisions selon le classement UEFA des pays 2026-27, deuxièmes divisions, coupes nationales */
 const ORDRE = ['coupes', 'eng.1', 'ita.1', 'esp.1', 'ger.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'ita.2', 'fra.2', 'ita.cup', 'bel.cup'];
 const rangees = (L = LIGUES) => { const o = Array.isArray(prefs.ordre) ? prefs.ordre : ORDRE, r = k => { const i = o.indexOf(k); return i < 0 ? 99 + ORDRE.indexOf(k) : i; }; return [...L].sort((a, b) => r(a.k) - r(b.k)); };
-const favIds = () => [prefs['ita.1'], prefs['bel.1'], prefs['ita.2']];
+/* Équipes favorites : autant qu'on veut, de n'importe quel championnat. Les anciens réglages (une par championnat de départ) sont repris */
+if (!Array.isArray(prefs.favs) || !prefs.favs.length) prefs.favs = [prefs['ita.1'], prefs['bel.1'], prefs['ita.2']];
+const favIds = () => prefs.favs, fav = id => prefs.favs.includes(id), FAVS_MAX = 12;
 
 /* ---------- données ---------- */
 const cache = new Map();          // jour → { ligue ESPN → [matchs] }
@@ -334,7 +336,7 @@ function resultat(m, id) {
   return p.s > c.s || p.g ? 'V' : p.s < c.s || c.g ? 'D' : 'N';
 }
 /* Favoris rangés par date du prochain match, le plus proche d'abord */
-const ordre = () => FAVS.map(l => [l, avenir(prefs[l.k])[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([l]) => l);
+const favsTries = () => favIds().map(id => [id, avenir(id)[0]?.date || '9']).sort((a, b) => a[1].localeCompare(b[1])).map(([id]) => id);
 const COURT = { 131235: 'RAAL', 119: 'Verona', 90154891: 'Rochefort' };
 /* Couleur du club, sauf si elle est trop blanche ou trop noire pour teinter un fond */
 const teinte = id => { const [a, b] = tenue(id), ok = h => { const l = rvb(h)[0] * .3 + rvb(h)[1] * .59 + rvb(h)[2] * .11; const [r, v, bl] = rvb(h); return l > 40 && l < 238 && !(r > 170 && v > 140 && bl < 130); }; return ok(a) ? a : ok(b) ? b : '4f7fd6'; };
@@ -359,8 +361,8 @@ function toursDe(k) {
 }
 const enDirect = () => [...new Map([vrai(), plus(vrai(), -1)].flatMap(j => Object.entries(cache.get(j) || {}).filter(([k]) => k.includes('.')).flatMap(([, l]) => l)).filter(m => m.etat === 'in').map(m => [m.id, m])).values()];
 /* En direct : matchs passés et à venir de chaque favori */
-async function completerFavs() {
-  await Promise.allSettled(favIds().map(async id => {
+async function completerFavs(L = favIds()) {
+  await Promise.allSettled(L.map(async id => {
     const u = API + 'all/teams/' + id + '/schedule', r = await Promise.allSettled([json(u), json(u + '?fixture=true')]);
     const ev = r.filter(x => x.status === 'fulfilled').flatMap(x => x.value.events || []);
     if (!ev.length) return;
@@ -378,6 +380,16 @@ function lireTirs() {
   }
 }
 lireInstantane(); lireParcours(); lireDetails(); lireCompos(); lireClassements(); lireTirs();
+
+/* ---------- onze probables : liste tenue par le robot (robot/onze.mjs), presse en Serie A, estimation ailleurs ---------- */
+let onze = {}, ditOnze = '', surOnze = () => {};
+async function chargerOnze() {
+  if (document.hidden) return; try { const r = await fetch('https://raw.githubusercontent.com/Santo-dev/novanta/onze/onze.json'); if (!r.ok) return; const d = await r.json(); if (d.maj === ditOnze) return; ditOnze = d.maj; onze = d.m || {}; surOnze(); } catch { }
+}
+chargerOnze(); setInterval(chargerOnze, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) chargerOnze(); });
+const probable = m => m.etat === 'pre' && !(m.comp?.h && m.comp?.a) ? onze[m.id] : null;
+/* La feuille de match : la vraie si elle est connue, sinon le onze probable */
+const feuille = m => { const o = probable(m), c = x => ({ f: x.f, j: x.j.map(([no, n, p, id]) => ({ no, n, p, id, tit: true })) }); return o ? { h: c(o.h), a: c(o.a) } : m.comp; };
 
 /* ---------- résumés vidéo : liste tenue par le robot (robot/videos.mjs), relue toutes les 10 minutes ---------- */
 let videos = {}, surVideos = () => {};

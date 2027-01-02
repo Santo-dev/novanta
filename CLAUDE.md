@@ -1,6 +1,6 @@
 # Novanta 3D
 
-App de résultats de foot de Santo, pensée d'abord pour iPhone. Équipes : AC Milan, RAAL, Palermo. Championnats : Serie A, Serie B, Jupiler Pro League et coupes, plus Premier League, Liga, Bundesliga, Ligue 1, Ligue 2, Liga Portugal et Eredivisie (sans équipe favorite). Répondre en français.
+App de résultats de foot de Santo, pensée d'abord pour iPhone. Équipes : AC Milan, RAAL, Palermo. Championnats : Serie A, Serie B, Jupiler Pro League et coupes, plus Premier League, Liga, Bundesliga, Ligue 1, Ligue 2, Liga Portugal et Eredivisie. Répondre en français.
 
 ## Démarrer
 Page statique, sans étape de construction. `python3 -m http.server` à la racine, puis ouvrir la page.
@@ -33,7 +33,9 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Couleurs des deux clubs d'un match (barres, tirs, ligne du temps, « En vue », listes) : toujours par `couleursMatch` / `deuxClubs` (`app.js`), jamais `teinte` directement. Si elles sont trop proches, elles reprennent celles des maillots montrés en haut (`tenuesMatch`).
 - Fiche d'un match : ligne du temps, domicile à gauche, extérieur à droite. Onze : buts, cartons, remplaçants et minute.
 - Matchs, filtre « Tout » : les matchs des clubs favoris d'abord (« Mes équipes »), avant le direct et les championnats, jamais en double. Étoile bleue à facettes (`ETOILE`) à côté du nom d'un favori, dans toutes les listes de matchs.
-- Avant-match (`chargerAvant`, `avantMatch` dans `joueurs.js`) : forme, championnat, domicile ou extérieur, plus décisifs, derniers duels. Séries et bilans seulement si tous les matchs de championnat du club sont chargés (`saisonComplete`) ; sinon le bloc disparaît. Les absents ne sont pas connus, l'écran le dit.
+- Équipes favorites : `prefs.favs`, de 1 à 12 clubs de n'importe quel championnat (`basculer`, `mesEquipes` dans `app.js`). On les choisit dans les réglages ou avec l'étoile sous le nom du club, dans Vestiaire. Par défaut : Milan, RAAL, Palermo.
+- Onze probables : `robot/onze.mjs`, toutes les deux heures, écrit `onze.json` sur la branche `onze` (`chargerOnze`, `probable`, `feuille` dans `donnees.js` ; `blocOnze` dans `joueurs.js`). Serie A : TuttoMercatoWeb (reprise permise avec la source) et Pazzi di Fanta (libre hors usage commercial : à revoir si l'app devient payante ou a de la publicité). Ne reprendre que les noms, toujours citer les sources avec leur lien. Ne pas lire Sports Mole (interdit par ses conditions) ni la DH (bloque presque tous les robots). Ailleurs : estimation d'après les trois derniers onze, et l'écran le dit. `bilan`, dans `onze.json`, compte les titulaires trouvés par chaque source ; `etat` dit ce qui a été lu. Test : `node robot/test-onze.mjs`.
+- Avant-match (`chargerAvant`, `avantMatch` dans `joueurs.js`) : forme, championnat, domicile ou extérieur, plus décisifs, derniers duels. Séries et bilans seulement si tous les matchs de championnat du club sont chargés (`saisonComplete`) ; sinon le bloc disparaît. Les absents ne sont connus que par le onze probable de la presse (« Pas dans le onze probable »).
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
 - Ce que l'app calcule elle-même (« Qui domine ? », « En vue ») est signalé à l'écran. ESPN ne donne tirs situés, duels, ballons touchés qu'en Serie A, coupe d'Italie et Europe, et les xG aussi en Premier League, Liga, Bundesliga et Ligue 1 (tirs situés à vérifier dans ces quatre-là) : ailleurs, le bloc disparaît, il n'est jamais rempli de zéros.

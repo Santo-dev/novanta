@@ -26,7 +26,7 @@ export function lireLignes(t) {
 const proche = (a, b) => { if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 6) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1); };
 /* Retrouve un joueur de la presse dans l'effectif d'ESPN. Homonymes : l'initiale, puis celui qui joue le plus */
 export function trouver(nom, E) {
-  const q = net(nom).split(' '), ini = q.length > 1 && q[0].length === 1 ? q[0] : '', w = q.filter(x => x.length > 1), col = w.join(''), C = E.map(j => { const t = net(j.nn).split(' '), tc = t.join(''); return [j, w.every(x => t.includes(x)) ? 3 : tc.endsWith(col) && col.length > 4 ? 2 : proche(t.at(-1), w.at(-1)) ? 1 : 0, !ini || t[0][0] === ini]; }).filter(c => c[1] && c[2]);
+  const q = net(nom).split(' '), ini = q.length > 1 && q[0].length === 1 ? q[0] : '', w = q.filter(x => x.length > 1), col = w.join(''), C = E.map(j => { const t = net(j.nn).split(' '), tc = t.join(''); return [j, w.every(x => t.includes(x)) ? 3 : tc.endsWith(col) && col.length > 4 ? 2 : t.at(-1) === w.at(-1) || proche(t.at(-1), w.at(-1)) ? 1 : 0, !ini || t[0][0] === ini]; }).filter(c => c[1] && c[2]);
   return C.sort((a, b) => b[1] - a[1] || b[0].mat - a[0].mat)[0]?.[0];
 }
 const POSTES = { 3: ['CD', 'CM', 'CF'], 4: ['CD', 'DM', 'AM', 'CF'], 5: ['CD', 'DM', 'CM', 'AM', 'CF'] };
@@ -40,7 +40,8 @@ const cle = x => x[3] || net(x[1]);
 /* Deux sources : on garde la première, et on signale les postes où la seconde donne un autre nom */
 export function croiser(a, b) {
   const A = new Set(a.j.map(cle)), B = new Set(b.j.map(cle)), seul = a.j.filter(x => !B.has(cle(x))), autre = b.j.filter(x => !A.has(cle(x)));
-  return { ...a, d: [...a.d, ...seul.map((x, i) => [x[1], autre[i]?.[1]]).filter(p => p[1])], s1: [...A], s2: [...B] };
+  /* On associe chaque nom au concurrent du poste le plus proche */
+  return { ...a, d: [...a.d, ...seul.map(x => { autre.sort((p, q) => Math.abs(RANG(p[2]) - RANG(x[2])) - Math.abs(RANG(q[2]) - RANG(x[2]))); return [x[1], autre.shift()?.[1]]; }).filter(p => p[1])], s1: [...A], s2: [...B] };
 }
 const RANG = p => p === 'G' ? 0 : /^(CD|SW|LB|RB|LWB|RWB)/.test(p) ? 1 : /^DM/.test(p) ? 2 : /^(CM|LM|RM)/.test(p) ? 3 : /^AM/.test(p) ? 4 : 5;
 /* Onze estimé : le dernier onze garde sa forme ; les joueurs les moins réguliers laissent leur place aux plus réguliers des trois derniers matchs, au poste le plus proche */
@@ -73,7 +74,9 @@ async function lancer(sortie) {
     let L1 = [], u1 = '', P2 = [];
     try { const s = liens(await prendre(TMW + '/probabili-formazioni/', 'text'), TMW).filter(u => /\/probabili-formazioni\/probabili-formazioni-serie-a-[^/]+$/.test(u)).sort((a, b) => b.match(/\d+$/) - a.match(/\d+$/)); if (!s.length) throw Error('page de la journée introuvable'); u1 = s[0]; L1 = lireLignes(texte(await prendre(u1, 'text'))); etat.TuttoMercatoWeb = L1.length + ' onze lus'; } catch (e) { etat.TuttoMercatoWeb = 'erreur : ' + e.message; }
     try { P2 = liens(await prendre(PDF + '/', 'text'), PDF).filter(u => /\/news\/[^/]*probabil[^/]*formazion/.test(u)); } catch (e) { etat['Pazzi di Fanta'] = 'erreur : ' + e.message; }
-    let lus = 0; for (const m of A) {
+    /* Une page parle du prochain match de chaque club, jamais du suivant */
+    const premier = (m, id) => A.filter(x => +x.h.id === id || +x.a.id === id).sort((x, y) => x.t - y.t)[0] === m;
+    let lus = 0; for (const m of A) { if (!premier(m, +m.h.id) || !premier(m, +m.a.id)) { delete M[m.id]; continue; }
       const E = { h: await effectif('ita.1', +m.h.id), a: await effectif('ita.1', +m.a.id) }, prendreL = L => { for (let i = 0; i < L.length - 1; i++) if (pareil(L[i].club, m.h) && pareil(L[i + 1].club, m.a)) return [cote(L[i], E.h), cote(L[i + 1], E.a)]; return []; };
       const un = prendreL(L1), u2 = P2.find(u => { const s = u.split('/').pop().replace(/-/g, ' '); return pareil(s, m.h) && pareil(s, m.a); }) || avant.m?.[m.id]?.src.find(s => s[0] === 'Pazzi di Fanta')?.[1]; let de = [];
       if (u2 && m.t < T + 60 * H) try { de = prendreL(lireLignes(texte(await prendre(u2, 'text')))); if (de[0] && de[1]) lus++; await new Promise(f => setTimeout(f, 800)); } catch { }

@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=27';
+import { creer, monde } from './monde.js?v=28';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -68,8 +68,8 @@ let tTeinte = 0;
 const teinter = (id, geant) => { const c = '#' + teinte(id); $('fond').style.setProperty('--c', c); clearTimeout(tTeinte); tTeinte = setTimeout(() => E.style.setProperty('--c', c), 500); if (geant !== undefined) { const g = $('geant'); g.textContent = geant; g.style.setProperty('--g', Math.min(46, 150 / Math.max(3, geant.length)) * (large() ? .55 : 1) + 'vw'); } };
 
 /* ---------- vestiaire ---------- */
-/* Mes équipes : celle qui joue en premier est au milieu du portant */
-const clubs = l => l === 'favoris' ? (([a, b, c]) => [b, a, c])(ordre().map(x => prefs[x.k])) : (tables[l] || []).map(x => x.id);
+/* Mes équipes : celle qui joue en premier est devant (deuxième place du portant), puis les autres par date */
+const clubs = l => l === 'favoris' ? (([a, b, ...r]) => b ? [b, a, ...r] : [a])(favsTries()) : (tables[l] || []).map(x => x.id);
 const forme = id => passes(id).slice(0, 5).reverse().map(m => { const r = resultat(m, id); return `<i class="r ${r}" title="${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[r]}">${r}</i>`; }).join('');
 const butsClub = id => passes(id).flatMap(m => buts(m).filter(e => e.eq === id).map(e => [m, e]));
 /* Sous le score en direct : le dernier but */
@@ -79,7 +79,7 @@ function panneauClub(id) {
   const chips = `<div class="chips" role="group" aria-label="Maillots affichés">${[['favoris', 'Mes équipes'], ...pros()].map(([k, t]) => `<button data-rail="${k}" aria-pressed="${ici.l === k}">${logoComp(k)}${t}</button>`).join('')}</div>`;
   /* .essentiel : ce qu'on voit en ouvrant l'app ; la suite apparaît quand la feuille monte */
   const carte = (m, t, s, e, c = '') => `<button class="tuile ${c}" data-m="${esc(m.id)}"><small>${t}</small>${img(adv(m, id))}<strong class="${s[0]}">${s[1]}</strong><b>${m.h.id === id ? 'Contre' : 'Chez'} ${esc(court(adv(m, id)))}</b><em>${e}</em></button>`;
-  const tete = `<div class="club"><div><h1${court({ id }).length > 9 ? ' class="l"' : ''}>${esc(court({ id }))}</h1><p>${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} points` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
+  const tete = `<div class="club"><div><h1${court({ id }).length > 9 ? ' class="l"' : ''}>${esc(court({ id }))}</h1><p>${l ? `<button class="fv" data-fav="${id}" aria-pressed="${fav(id)}" aria-label="${fav(id) ? 'Retirer de' : 'Ajouter à'} mes équipes">${ETOILE}</button>` : ''}${p ? `${rangDe(id)} de ${PRO[l]}, ${p.pts} pts` : esc(NOMS[id] || '')}</p></div><div class="forme" aria-label="Cinq derniers résultats">${forme(id)}</div></div>` +
     `<div class="duo">${n ? n.etat === 'in' ? carte(n, point + (n.hor || n.brut === 'STATUS_HALFTIME' ? 'Direct, ' + statut(n).toLowerCase() : 'En direct'), ['vif', scoreCourt(n)], suiviLive(n), 'vive') : carte(n, 'Prochain match', ['j', jmoins(n)], `${dcourt(n)}, ${n.flou ? 'à confirmer' : hh(n)}${n.lg === l ? '' : ', ' + COMPET[n.lg]}`) : ''}${d ? carte(d, 'Dernier match', ['', `${d.h.s}-${d.a.s}`], `${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[resultat(d, id)]}, ${dcourt(d)}${d.lg === l ? '' : ', ' + COMPET[d.lg]}`) : ''}${n || d ? '' : ['Prochain match', 'Dernier match'].map(t => `<button class="tuile" disabled><small>${t}</small><span class="lg"></span><strong>…</strong><b>${direct && !suivis.get(l)?.[1] ? 'Ça charge' : 'Pas encore connu'}</b><em>&nbsp;</em></button>`).join('')}</div>`;
   const suite = () => { const nb = butsClub(id).length; return `<div class="duo"><button class="btn p" data-stade="${id}">${I.stade}Entrer au stade</button><button class="btn" data-bclub="${id}" ${nb ? '' : 'disabled'}>${I.play}${nb ? 'Ses buts en 3D' : 'Aucun but connu'}</button></div><div class="qs" role="group" aria-label="Questions sur le club"><button data-eff="${id}"><b>L’effectif</b><small>Tous ses joueurs</small></button>${questionsDe(id).map(([k, t]) => `<button data-q="${k}" data-qc="${id}"><b>${t}</b></button>`).join('')}</div>` + parcoursClub(id); };
   return { chips, tete, suite };
@@ -101,7 +101,7 @@ async function suivreIci() {
 }
 /* ---------- matchs ---------- */
 /* Étoile à facettes des clubs favoris : un dessin fixe, aussi léger qu'une icône */
-const ETOILE = '<svg class="et" viewBox="0 0 24 24" role="img" aria-label="Favori"><path class="e3" d="M12 12.6L12.0 1.6 14.9 8.6Z"/><path class="e5" d="M12 12.6L14.9 8.6 22.5 9.2Z"/><path class="e1" d="M12 12.6L22.5 9.2 16.8 14.1Z"/><path class="e2" d="M12 12.6L16.8 14.1 18.5 21.5Z"/><path class="e2" d="M12 12.6L18.5 21.5 12.0 17.6Z"/><path class="e1" d="M12 12.6L12.0 17.6 5.5 21.5Z"/><path class="e5" d="M12 12.6L5.5 21.5 7.2 14.1Z"/><path class="e2" d="M12 12.6L7.2 14.1 1.5 9.2Z"/><path class="e5" d="M12 12.6L1.5 9.2 9.1 8.6Z"/><path class="e5" d="M12 12.6L9.1 8.6 12.0 1.6Z"/></svg>', fav = id => favIds().includes(id), nomFav = c => fav(c.id) ? `<em>${ETOILE}${esc(court(c))}</em>` : esc(court(c));
+const ETOILE = '<svg class="et" viewBox="0 0 24 24" role="img" aria-label="Favori"><path class="e3" d="M12 12.6L12.0 1.6 14.9 8.6Z"/><path class="e5" d="M12 12.6L14.9 8.6 22.5 9.2Z"/><path class="e1" d="M12 12.6L22.5 9.2 16.8 14.1Z"/><path class="e2" d="M12 12.6L16.8 14.1 18.5 21.5Z"/><path class="e2" d="M12 12.6L18.5 21.5 12.0 17.6Z"/><path class="e1" d="M12 12.6L12.0 17.6 5.5 21.5Z"/><path class="e5" d="M12 12.6L5.5 21.5 7.2 14.1Z"/><path class="e2" d="M12 12.6L7.2 14.1 1.5 9.2Z"/><path class="e5" d="M12 12.6L1.5 9.2 9.1 8.6Z"/><path class="e5" d="M12 12.6L9.1 8.6 12.0 1.6Z"/></svg>', nomFav = c => fav(c.id) ? `<em>${ETOILE}${esc(court(c))}</em>` : esc(court(c));
 function ligneMatch(m, date) {
   const w = m.etat === 'pre' ? 0 : m.h.s - m.a.s, f = favIds().some(i => i === m.h.id || i === m.a.id), s = [m.etat === 'in' ? point + statut(m) : statut(m).replace('Terminé', ''), date === true && m.etat !== 'in' ? dcourt(m) : ''].filter(Boolean).join('<br>');
   return `<button class="mt${f ? ' f' : ''}${m.etat === 'in' ? ' dir' : ''}" style="${deuxClubs(m)}" data-m="${esc(m.id)}"><span class="${w < 0 ? 'p' : ''}">${nomFav(m.h)}</span>${img(m.h)}<span class="s${m.etat === 'pre' ? ' h' : ''}${m.etat === 'in' ? ' vif' : ''}">${score(m).replace(/<i>–<\/i>/, '-')}${s ? `<small>${s}</small>` : ''}</span>${img(m.a)}<span class="${w > 0 ? 'p' : ''}">${nomFav(m.a)}</span></button>`;
@@ -142,7 +142,7 @@ function fiche(m) {
   const plus = (bref.length ? `<div class="brefs">${bref.map(([v, t]) => `<p><b>${esc(v)}</b><span>${esc(t)}</span></p>`).join('')}</div>` : '') + (m.carte ? dual + pression(m, court) + '</div>' : '');
   const apres = (m.carte ? dual + carteTirs(m) + '</div>' : '') + (vue.length ? `<h3 class="s">En vue</h3><ul class="lj">${vue.map(p => ligneJ({ id: p.id, eq: p.eq, lg: ligueDe(p.eq), nn: p.n, no: p.no, coul: cc[p.eq === m.h.id ? 0 : 1] }, '', faits(p.s))).join('')}</ul><p class="note">Choix de l’app d’après les buts, passes, tirs, arrêts et cartons.</p>` : '');
   const vid = videoMatch(m), vrai = vid && videos[m.id];
-  return scoreHaut(m) + (vrai ? vid : '') + `<div class="duo t">${G.length ? `<button class="btn${vrai ? '' : ' p'}" data-but="0">${I.play}Les buts</button>` : ''}${m.comp?.h && m.comp?.a ? `<button class="btn" data-compo>${I.compo}Le onze</button>` : ''}<button class="btn${G.length || vrai ? '' : ' p'}" data-stadem>${I.stade}Le stade</button></div>` + (vrai ? '' : vid) +
+  return scoreHaut(m) + (vrai ? vid : '') + `<div class="duo t">${G.length ? `<button class="btn${vrai ? '' : ' p'}" data-but="0">${I.play}Les buts</button>` : ''}${feuille(m)?.h && feuille(m)?.a ? `<button class="btn${probable(m) ? ' p' : ''}" data-compo>${I.compo}${probable(m) ? 'Onze probable' : 'Le onze'}</button>` : ''}<button class="btn${G.length || vrai || probable(m) ? '' : ' p'}" data-stadem>${I.stade}Le stade</button></div>` + (vrai ? '' : vid) +
     (m.etat === 'pre' ? dual + avantMatch(m, court, ligneJ, cc) + '</div>' : '') + plus + temps(m) + (G.length || m.etat === 'pre' ? '' : `<p class="note">${!(m.h.s + m.a.s) ? m.sans ? 'Le score arrive dès que la source le donne.' : m.etat === 'in' ? 'Pas encore de but.' : 'Pas de but dans ce match.' : m.lg === 'bel.cup' ? 'Les buteurs ne sont pas fournis pour la coupe de Belgique.' : 'Le détail des buts se charge dans la version en ligne.'}</p>`) +
     apres + (m.tous ? dual + statsMatch(m) + '</div>' : m.st ? `<h3 class="s">Statistiques</h3><div class="st" style="${deuxClubs(m)}">${noms.map((n, i) => { const a = m.st[0][i], b = m.st[1][i], u = i ? '' : ' %'; return `<div><span>${i ? a : Math.round(a)}${u}</span><span>${n}</span><span>${i ? b : 100 - Math.round(a)}${u}</span><p><i style="width:${a / (a + b || 1) * 100}%"></i><i style="width:${b / (a + b || 1) * 100}%"></i></p></div>`; }).join('')}</div>` : '') +
     `<p class="note">${COMPET[m.lg]}${TOURS[m.lg] ? ', ' + tour(m).toLowerCase() : ''}. ${dlong(m)}, ${hh(m)}${m.stade ? '. ' + esc(m.stade) : ''}</p>`;
@@ -163,6 +163,7 @@ function videoMatch(m, but) {
   if (v) return `<div class="vraie">${lien('https://www.youtube.com/watch?v=' + v[0], 'btn p', but ? 'Voir la vraie vidéo' : 'Voir le résumé vidéo')}<p class="note">Résumé officiel du match${v[1] === 'YouTube' ? '' : ` (${esc(v[1])})`}, sur YouTube.</p></div>`;
   return lien('https://www.youtube.com/results?search_query=' + encodeURIComponent(`${nom(m.h)} ${nom(m.a)} résumé ${fmt(new Date(m.date), { month: 'long', year: 'numeric' })}`), 'cherche', 'Chercher le résumé sur YouTube');
 }
+surOnze = () => { if (ici.e === 'match') dessiner(); };
 surVideos = () => { if (ici.e === 'buts' || ici.e === 'match') dessiner(); };
 /* ---------- buts en 3D ---------- */
 let vueBut = 'tele';
@@ -317,10 +318,10 @@ const ECRANS = {
   },
   match(neuf) { const m = parId.get(ici.m); if (neuf) duel3D(m); teinter(m.h.id, ''); $('titre').innerHTML = `${COMPET[m.lg]}<small>${dlong(m)}</small>`; C.innerHTML = fiche(m); },
   classement(neuf) {
-    const l = ici.l, T = tables[l] || []; ici.i ??= Math.max(0, T.findIndex(x => x.id === prefs[l])); const vu = T[ici.i]?.id;
+    const l = ici.l, T = tables[l] || []; ici.i ??= Math.max(0, T.findIndex(x => fav(x.id))); const vu = T[ici.i]?.id;
     if (neuf) { monde.scene('vestiaire'); monde.maillots(T.map(x => kitClub(x.id)), 'rail', ici.i); }
     if (vu) teinter(vu, rangDe(vu)); if (neuf) suivreIci(); const Z = new Map();
-    C.innerHTML = `<div class="chips">${pros().map(([k, n]) => `<button data-cl="${k}" aria-pressed="${k === l}">${logoComp(k)}${n}</button>`).join('')}</div><table><thead><tr><th>#</th><th>Équipe</th><th>J</th><th>+/-</th><th>Pts</th></tr></thead><tbody>${T.map((x, i) => { const z = zone(x.z), d = x.bp - x.bc; if (z) Z.set(z[1], z[2]); return `<tr class="${i === ici.i ? 'vu' : x.id === prefs[l] ? 'moi' : ''}"><td><i class="${z ? 'z' : ''}" ${z ? `style="--z:${z[2]}"` : ''}>${x.rg}</i></td><td><button data-rang="${i}">${img(x)}${esc(nom(x))}${I.d}</button></td><td>${x.j}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${x.pts}</td></tr>`; }).join('')}</tbody></table><div class="leg">${[...Z].map(([n, c]) => `<span><i style="--z:${c}"></i>${n}</span>`).join('')}</div><p class="note">${source()}</p>`;
+    C.innerHTML = `<div class="chips">${pros().map(([k, n]) => `<button data-cl="${k}" aria-pressed="${k === l}">${logoComp(k)}${n}</button>`).join('')}</div><table><thead><tr><th>#</th><th>Équipe</th><th>J</th><th>+/-</th><th>Pts</th></tr></thead><tbody>${T.map((x, i) => { const z = zone(x.z), d = x.bp - x.bc; if (z) Z.set(z[1], z[2]); return `<tr class="${i === ici.i ? 'vu' : fav(x.id) ? 'moi' : ''}"><td><i class="${z ? 'z' : ''}" ${z ? `style="--z:${z[2]}"` : ''}>${x.rg}</i></td><td><button data-rang="${i}">${img(x)}${esc(nom(x))}${I.d}</button></td><td>${x.j}</td><td>${d > 0 ? '+' : ''}${d}</td><td>${x.pts}</td></tr>`; }).join('')}</tbody></table><div class="leg">${[...Z].map(([n, c]) => `<span><i style="--z:${c}"></i>${n}</span>`).join('')}</div><p class="note">${source()}</p>`;
   },
   stade(neuf) {
     const m = ici.m && parId.get(ici.m), id = m ? m.h.id : ici.club, dom = m || [...avenir(id), ...passes(id)].find(x => x.h.id === id && x.lg !== 'ita.super_cup'), n = avenir(id).find(x => x.h.id === id);
@@ -334,12 +335,12 @@ const ECRANS = {
     C.innerHTML = `${pastilleBut(e, m)}<div class="but-h"><strong>${esc(e.mn)}</strong><div><h2>${esc(e.j || 'Buteur inconnu')}</h2><p>${esc(recit(e, m))}</p></div>${img((e.eq === m.h.id) === (e.t !== 'O') ? m.h : m.a)}</div><div class="barre"><i id="prog"></i></div><div class="seg" role="group" aria-label="Caméra">${[['tele', 'Télé'], ['but', 'But'], ['buteur', 'Buteur'], ['ballon', 'Ballon']].map(([k, t]) => `<button data-vue="${k}" aria-pressed="${vueBut === k}">${t}</button>`).join('')}</div>${videos[m.id] ? videoMatch(m, true) : ''}<div class="ctl"><button class="btn" data-pas="-1" aria-label="But précédent" ${ici.i ? '' : 'disabled'}>${I.g}</button><button class="btn${videos[m.id] && m.etat === 'post' ? '' : ' p'}" data-rejouer>${I.play}Rejouer</button><button class="btn" data-pas="1" aria-label="But suivant" ${ici.i < L.length - 1 ? '' : 'disabled'}>${I.d}</button></div>${videos[m.id] ? '' : videoMatch(m, true)}${sourceBut(e, m)}`;
   },
   compo(neuf) {
-    const m = parId.get(ici.m), K = tenuesMatch(m); $('titre').innerHTML = `${esc(court(m.h))} - ${esc(court(m.a))}<small>Onze de départ et changements</small>`;
+    const m = parId.get(ici.m), K = tenuesMatch(m), O = probable(m), Q = feuille(m); $('titre').innerHTML = `${esc(court(m.h))} - ${esc(court(m.a))}<small>${O ? 'Onze probable' : 'Onze de départ et changements'}</small>`;
     if (neuf) {
-      const L = []; for (const [k, dom] of [['h', true], ['a', false]]) { const S = lignesDe(m.comp[k]); S.forEach((l, i) => l.forEach((x, c) => { const s = dom ? 1 : -1, n = l.length; L.push({ x: s * (-48.5 + i * 41 / Math.max(1, S.length - 1)), z: s * (c - (n - 1) / 2) * (n >= 4 ? 62 / n : 18), nom: x.n.replace(/^\S\.\s/, ''), no: x.no, id: m[k].id, gardien: x.p === 'G', ...faitsDe(m, m[k].id, x.n), sub: remplacants(m, m[k].id, x.n), kit: x.p === 'G' ? (dom ? ['8ef0d2', '16161a', 'u'] : ['f08a3c', '16161a', 'u']) : K[dom ? 0 : 1] }); })); }
+      const L = []; for (const [k, dom] of [['h', true], ['a', false]]) { const S = lignesDe(Q[k]); S.forEach((l, i) => l.forEach((x, c) => { const s = dom ? 1 : -1, n = l.length; L.push({ x: s * (-48.5 + i * 41 / Math.max(1, S.length - 1)), z: s * (c - (n - 1) / 2) * (n >= 4 ? 62 / n : 18), nom: x.n.replace(/^\S\.\s/, ''), no: x.no, id: m[k].id, gardien: x.p === 'G', ...faitsDe(m, m[k].id, x.n), sub: remplacants(m, m[k].id, x.n), kit: x.p === 'G' ? (dom ? ['8ef0d2', '16161a', 'u'] : ['f08a3c', '16161a', 'u']) : K[dom ? 0 : 1] }); })); }
       monde.stade(kit(m.h.id, {}, m.h.n)); monde.scene('stade'); monde.fermerToit(); monde.entrer(); monde.spot('compo'); monde.compo(L); monde.toit(true, .45);
     }
-    const f = k => m.comp[k].f ? `En ${esc(m.comp[k].f)}` : 'Système non précisé'; C.innerHTML = `<div class="score"><button data-club="${m.h.id}">${esc(court(m.h))}<small>${f('h')}, en bas</small></button><span></span><button data-club="${m.a.id}">${esc(court(m.a))}<small>${f('a')}, en haut</small></button></div>`;
+    const f = k => Q[k].f ? `En ${esc(Q[k].f)}` : 'Système non précisé'; C.innerHTML = `<div class="score"><button data-club="${m.h.id}">${esc(court(m.h))}<small>${f('h')}, en bas</small></button><span></span><button data-club="${m.a.id}">${esc(court(m.a))}<small>${f('a')}, en haut</small></button></div>` + (O ? `<p class="note c">${O.q === 'presse' ? 'D’après ' + O.src.map(x => esc(x[0])).join(' et ') : 'Estimé par l’app, 8 bons titulaires sur 11 en moyenne'}</p>` : '');
   }
 };
 const source = () => direct ? `Résultats ESPN, à jour à ${fmt(dernierMaj, { hour: '2-digit', minute: '2-digit' })}.` : 'Aperçu avec les données ESPN du 24 décembre. Le direct s’active dans la version hébergée.';
@@ -348,8 +349,23 @@ const source = () => direct ? `Résultats ESPN, à jour à ${fmt(dernierMaj, { h
 function reglages() {
   $('reglages').innerHTML = `<div class="tete"><h2>Réglages</h2><button class="rond" data-fermer aria-label="Fermer">${I.x}</button></div><div class="seg" role="group" aria-label="Apparence">${[['auto', 'Automatique'], ['jour', 'Jour'], ['nuit', 'Nuit']].map(([k, n]) => `<button data-th="${k}" aria-pressed="${prefs.theme === k}">${n}</button>`).join('')}</div><button class="sw" role="switch" aria-checked="${prefs.europe}" data-eu><span>Tous les matchs européens<small>Sinon, seulement ceux de tes équipes</small></span><i></i></button>` +
     `<details class="ord"${ordOuvert ? ' open' : ''}><summary><span>Ordre des championnats<small>${ordDit()}</small></span>${I.bas}</summary><ol>${rangees().map(l => `<li data-o="${l.k}">${logoComp(l.k)}<span>${PRO[l.k] || l.n}</span><button class="pg" aria-label="Déplacer ${PRO[l.k] || l.n}, flèches haut et bas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button></li>`).join('')}</ol><button class="lien" data-ordre0 ${prefs.ordre ? '' : 'hidden'}>Revenir à l’ordre conseillé</button></details>` +
-    FAVS.map(l => `<div><h3 class="s">Mon équipe de ${PRO[l.k]}</h3><div class="eq">${Object.entries(TEAMS[l.k]).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<button data-e="${l.k}|${id}" aria-pressed="${prefs[l.k] == id}">${img({ id })}${esc(n)}</button>`).join('')}</div></div>`).join('') + '<p class="note">Les logos appartiennent aux clubs.</p>';
+    `<div id="mes">${mesEquipes()}</div>` + '<p class="note">Les logos appartiennent aux clubs.</p>';
 }
+/* Équipes favorites : celles qu'on a en haut, puis tous les clubs du championnat choisi. Toucher ajoute ou retire */
+let ligueFav = '';
+function mesEquipes() {
+  const l = ligueFav ||= ligueDe(favIds()[0]) || pros()[0][0], b = (id, n) => `<button data-e="${id}" aria-pressed="${fav(+id)}">${fav(+id) ? ETOILE : ''}${img({ id })}${esc(n)}</button>`;
+  return `<h3 class="s">Mes équipes</h3><p class="note">Touche un club pour l’ajouter ou le retirer, dans tous les championnats.</p><div class="eq miennes">${favIds().map(id => b(id, court({ id }))).join('')}</div><div class="chips" role="group" aria-label="Championnat">${pros().map(([k, t]) => `<button data-lf="${k}" aria-pressed="${k === l}">${logoComp(k)}${t}</button>`).join('')}</div><div class="eq">${Object.entries(TEAMS[l]).sort((x, y) => x[1].localeCompare(y[1])).map(([id, n]) => b(id, n)).join('')}</div>`;
+}
+function refaireMes() { const M = $('mes'); if (!M) return; const x = M.querySelector('.chips')?.scrollLeft; M.innerHTML = mesEquipes(); M.querySelector('.chips').scrollLeft = x || 0; }
+/* → vrai si le changement est fait. Il reste toujours au moins un favori */
+function basculer(id) {
+  const la = fav(id); if (la && favIds().length === 1) return dire('Garde au moins une équipe favorite'); if (!la && favIds().length >= FAVS_MAX) return dire(`Douze équipes favorites au maximum`);
+  prefs.favs = la ? favIds().filter(x => x !== id) : [...favIds(), id]; garder();
+  if (!la && direct) Promise.allSettled([completerFavs([id]), suivre(ligueDe(id))]).then(() => { if (['vestiaire', 'matchs'].includes(ici.e) && !doigt) dessiner(); });
+  return true;
+}
+function dire(t) { const n = $('reglages').open && $('mes')?.querySelector('.note'); if (n) n.textContent = t + '.'; else aide(t); return false; }
 /* Ordre des championnats : on tire la poignée. Ce sont les voisins qui changent de place, la ligne tenue reste sous le doigt */
 let ordOuvert = false;
 const ordDit = () => rangees().slice(0, 3).map(l => PRO[l.k] || l.n).join(', ') + '…';
@@ -417,7 +433,9 @@ document.addEventListener('click', e => {
   else if (d.th) { prefs.theme = d.th; garder(); theme(); reglages(); }
   else if ('eu' in d) { prefs.europe = !prefs.europe; garder(); b.setAttribute('aria-checked', prefs.europe); if (ici.e === 'matchs') dessiner(true); }
   else if ('ordre0' in d) { delete prefs.ordre; garder(); reglages(); if (RACINES.includes(ici.e)) dessiner(); }
-  else if (d.e) { const [l, id] = d.e.split('|'); prefs[l] = +id; garder(); for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); if (['vestiaire', 'matchs', 'classement'].includes(ici.e)) dessiner(true); if (direct) completerFavs().then(() => ici.e === 'vestiaire' && dessiner(true)); }
+  else if (d.lf) { ligueFav = d.lf; refaireMes(); }
+  else if (d.e) { if (basculer(+d.e)) { refaireMes(); if (RACINES.includes(ici.e)) dessiner(true); } }
+  else if (d.fav) { const id = +d.fav; if (basculer(id)) { if (ici.l === 'favoris') dessiner(true); else dessiner(); aide(fav(id) ? `${court({ id })} est dans tes équipes` : `${court({ id })} n’est plus dans tes équipes`); } }
 });
 /* Recherche : seule la liste change, le clavier reste ouvert */
 C.addEventListener('input', e => { if (e.target.id !== 'cher') return; ici.r = e.target.value; C.querySelector('.lj').innerHTML = corpsJ(listeJ()); });
@@ -439,7 +457,7 @@ monde.surFoyer = (k, i) => {
   if (ici.e === 'vestiaire') { ici.i = i; aide(''); teinter(k.id, court({ id: k.id })); C.querySelector('.tete-club').innerHTML = panneauClub(k.id).tete; clearTimeout(tSuite); tSuite = setTimeout(suiteClub, 480); if (ouvert || large()) suiteClub(); }
   else if (ici.e === 'joueurs') { ici.i = i; teinter(k.id, ''); C.querySelectorAll('.lj .vu').forEach(x => x.classList.remove('vu')); C.querySelector(`.lj [data-pl="${k.jid}"]`)?.classList.add('vu'); }
   else if (ici.e === 'classement') {
-    const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (l[ici.i]?.id === prefs[ici.l]) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id));
+    const T = C.querySelectorAll('tbody tr'), l = tables[ici.l]; T[ici.i]?.classList.remove('vu'); if (fav(l[ici.i]?.id)) T[ici.i].className = 'moi'; ici.i = i; T[i].className = 'vu'; teinter(k.id, rangDe(k.id));
     /* La liste suit une fois le maillot posé : défiler fige la 3D */
     clearTimeout(tRang); tRang = setTimeout(() => { if (ici.e !== 'classement' || !T[i].isConnected || doigt) return; const f = F.getBoundingClientRect(), r = T[i].getBoundingClientRect(), bas = f.bottom - 60; if (r.bottom > bas) F.scrollBy({ top: r.bottom - bas, behavior: 'smooth' }); else if (r.top < f.top + 60) F.scrollBy({ top: r.top - f.top - 60, behavior: 'smooth' }); }, 520);
   }
@@ -523,7 +541,7 @@ async function actualiser() {
   if (auj !== vrai()) { if (sel === auj) sel = vrai(); auj = vrai(); }
   try { await charger(sel, true); if (sel !== auj) await charger(auj, true); dernierMaj = new Date(); direct = true; } catch { return; }
   await ouverte;
-  await Promise.allSettled([completerFavs(), chargerBelge(), ...FAVS.map(l => chargerClassement(l.k))]); suivreIci();
+  await Promise.allSettled([completerFavs(), chargerBelge(), ...FAVS.map(l => chargerClassement(l.k)), ...[...new Set(favIds().map(ligueDe))].filter(l => l && !FAVS.some(f => f.k === l)).map(suivre)]); suivreIci();
   if (ici.m) { await completer(parId.get(ici.m)).catch(() => {}); await chargerAvant(parId.get(ici.m)).catch(() => {}); }
   const montrer = () => ['vestiaire', 'matchs', 'match'].includes(ici.e) && !doigt && dessiner();
   montrer(); if (!rattrape) { rattrape = true; await rattraper(); montrer(); }
