@@ -43,6 +43,7 @@ Captures d'écran : dans `tests/`, `npm install`, puis `node captures.mjs exempl
 - Match en cours : le score et la minute se voient partout sans toucher (étiquette du maillot, tuile du club, listes, section « En direct » de Matchs), en vert.
 - Coupes d'Italie et de Belgique : leur filtre dans Matchs montre tous les tours, sans choisir de jour. Les dates des tours (`TOURS`, `DEMIS_BE`) sont à refaire chaque saison.
 - Ce que l'app calcule elle-même (« Qui domine ? », « En vue ») est signalé à l'écran. ESPN ne donne tirs situés, duels, ballons touchés qu'en Serie A, coupe d'Italie et Europe, et les xG aussi en Premier League, Liga, Bundesliga et Ligue 1 (tirs situés à vérifier dans ces quatre-là) : ailleurs, le bloc disparaît, il n'est jamais rempli de zéros.
+- Clavier : `ecrire` et `caler` (`app.js`), classe `saisie`. iOS ne réduit pas la page quand le clavier s'ouvre : l'écran de recherche se cale sur `visualViewport`, champ en haut, sans onglets. Tout nouveau champ de texte doit passer par là. Pas d'animation à l'ouverture, sinon iOS pousse la page.
 - Joueurs : effectifs gardés six heures sur l'appareil. Le maillot est montré de dos. Les maillots de joueurs hors écran rendent leur mémoire (`montrerMaillots`).
 - Style : police Gantari, gris clairs et bleu, dégradés légers, angles arrondis, pas d'ombres, pas de jaune sauf le carton jaune. Mode jour et mode nuit.
 - Maillots inspirés des modèles 2026-27 (couleurs traditionnelles seulement pour les clubs d'`europe.js`), sans sponsor ni marque.

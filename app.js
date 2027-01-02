@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=34';
+import { creer, monde } from './monde.js?v=35';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -36,6 +36,7 @@ const PLEIN = ['stade', 'buts', 'compo'];
 function aide(t) { const a = $('aide'); clearTimeout(tAide); a.textContent = t; a.classList.toggle('on', !!t); if (t) tAide = setTimeout(() => a.classList.remove('on'), 4200); }
 /* Le haut du panneau est réglé par une zone vide ; le reste est un défilement natif */
 function mesurer() {
+  if (saisie) return;   // le clavier est ouvert : l'écran de recherche a ses propres mesures
   const plein = PLEIN.includes(ici.e), dispo = plein ? 0 : F.clientHeight, liste = ['vestiaire', 'matchs', 'classement', 'match', 'joueurs', 'joueur', 'duel', 'question'].includes(ici.e) && !large();
   $('panneau').style.minHeight = liste ? dispo + 'px' : ''; const lst = C.querySelector('.lst:not(.jrn)'); if (lst) lst.style.minHeight = large() ? '' : dispo - 118 + 'px';
   const nat = $('panneau').offsetHeight, part = { matchs: .68, classement: .62, match: .68, joueurs: .62, joueur: .6, duel: .62, question: .62 }[ici.e] || 1;
@@ -52,6 +53,7 @@ function cadre(b) { monde.marges(large() || PLEIN.includes(ici.e) ? 64 : F.offse
 function voile(f) { const v = $('voile'); v.classList.add('on'); setTimeout(() => { f(); setTimeout(() => v.classList.remove('on'), 90); }, 290); }
 function aller(s, retour) {
   const avantPlein = PLEIN.includes(ici.e), apres = PLEIN.includes(s.e);
+  if (saisie) { document.activeElement?.blur(); ecrire(false); }
   if (!retour) { if (RACINES.includes(s.e) && !s.garde) pile = []; else pile.push({ ...ici, y: F.scrollTop }); }
   ici = s; ouvert = false; B.dataset.ecran = s.e; B.classList.toggle('plein', apres); $('retour').hidden = !pile.length; $('son').hidden = !['stade', 'buts'].includes(s.e); if ($('son').hidden) monde.son(false); else if ($('son').ariaPressed === 'true') monde.son(true); $('logo').hidden = !!pile.length;
   const n = RACINES.indexOf(pile[0]?.e ?? AVANT[s.e] ?? s.e); $('onglets').style.setProperty('--n', Math.max(0, n)); document.querySelectorAll('[data-aller]').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -444,8 +446,23 @@ document.addEventListener('click', e => {
   else if (d.fav) { const id = +d.fav; if (basculer(id)) { if (ici.l === 'favoris') dessiner(true); else dessiner(); aide(fav(id) ? `${court({ id })} est dans tes équipes` : `${court({ id })} n’est plus dans tes équipes`); } }
 });
 /* Recherche : seule la liste change, le clavier reste ouvert */
-C.addEventListener('input', e => { if (e.target.id !== 'cher') return; ici.r = e.target.value; C.querySelector('.lj').innerHTML = corpsJ(listeJ()); });
-C.addEventListener('focusin', e => { if (e.target.id === 'cher') { suiteClub(); glisser($('vide').offsetHeight); } });
+C.addEventListener('input', e => { if (e.target.id !== 'cher') return; ici.r = e.target.value; C.querySelector('.lj').innerHTML = corpsJ(listeJ()); if (saisie) F.scrollTop = 0; });
+/* Recherche au clavier. Sur iPhone, le clavier recouvre la page sans la réduire, puis iOS la pousse vers le haut pour montrer le champ. On passe donc tout de suite dans un écran de recherche : champ en haut, résultats dans la place qui reste au-dessus du clavier, rien derrière. Tout se fait d'un coup, avant qu'iOS mesure la page */
+const VV = window.visualViewport; let saisie = false, finS;
+function caler() { if (!saisie) return; if (scrollY) scrollTo(0, 0); E.style.setProperty('--vh', Math.round(VV?.height || innerHeight) + 'px'); E.style.setProperty('--vt', Math.round(VV?.offsetTop || 0) + 'px'); }
+function ecrire(v) {
+  clearTimeout(finS); if (v === saisie) return; cancelAnimationFrame(glisse); glisse = 0; saisie = v; B.classList.toggle('saisie', v);
+  if (v) { suiteClub(); caler(); $('panneau').style.minHeight = ''; F.scrollTop = 0; monde.gel(true); }
+  else { mesurer(); if (ici.e === 'joueurs') F.scrollTop = $('vide').offsetHeight; repos(); }
+}
+VV?.addEventListener('resize', caler); VV?.addEventListener('scroll', caler);
+C.addEventListener('focusin', e => { if (e.target.id === 'cher' && !large()) ecrire(true); });
+/* Un petit délai : toucher un joueur ferme le clavier, et le toucher doit encore arriver au bon endroit */
+C.addEventListener('focusout', e => { if (e.target.id === 'cher') { clearTimeout(finS); finS = setTimeout(() => ecrire(false), 180); } });
+/* « Rechercher » sur le clavier : il se ferme, les résultats restent */
+C.addEventListener('keydown', e => { if (e.target.id === 'cher' && e.key === 'Enter') e.target.blur(); });
+/* Peu de résultats : rien à faire défiler, donc iOS déplacerait la page entière */
+addEventListener('touchmove', e => { if (saisie && e.cancelable && F.scrollHeight <= F.clientHeight + 1) e.preventDefault(); }, { passive: false });
 /* Carte des tirs : on touche près d'un tir, il se décrit */
 C.addEventListener('click', e => {
   const s = e.target.closest?.('.tirs'); if (!s) return; const b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 107 - 1, y = (e.clientY - b.top) / b.height * 70 - 1, m = parId.get(ici.m), L = tirsDe(m);
@@ -503,7 +520,7 @@ let tDef; F.addEventListener('scroll', () => {
   F.addEventListener('touchstart', e => { const p = e.touches[0]; t = ouvert1 && !ouvert && e.touches.length === 1 && e.target.closest('#panneau') && !e.target.closest('.chips') ? { x: p.clientX, y: p.clientY } : null; }, { passive: true });
   F.addEventListener('touchmove', e => { if (!t) return; const p = e.touches[0], dx = p.clientX - t.x, dy = p.clientY - t.y; if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) t = null; else if (Math.abs(dx) > 28) { monde.aller(monde.foyer - Math.sign(dx)); t = null; } }, { passive: true }); }
 addEventListener('keydown', e => { if ($('reglages').open) return; if (e.key === 'Escape') reculer(); const p = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (p && ['vestiaire', 'classement', 'joueurs'].includes(ici.e) && e.target.id !== 'cher') monde.aller(monde.foyer + p); if (p && ici.e === 'buts') { const n = ici.i + p; if (n >= 0 && n < listeButs().length) { ici.i = n; dessiner(true); } } });
-addEventListener('resize', () => { if (document.activeElement?.id !== 'cher') mesurer(); });
+addEventListener('resize', () => { if (saisie) caler(); else mesurer(); });
 
 /* ---------- thème : celui de l'appareil, sauf choix de l'utilisateur ---------- */
 const sombre = matchMedia('(prefers-color-scheme:dark)');

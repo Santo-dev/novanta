@@ -199,3 +199,5 @@ html.bande{--sb:0px}html{background:color-mix(in srgb,var(--c,var(--base)) 7%,va
 .note.c{text-align:center}
 /* dates : le mois et l'année restent visibles à gauche pendant le défilement */
 .mo{flex:none}.mo>div{display:flex;gap:4px}.mo>span{position:sticky;left:-2px;display:inline-block;padding:0 12px 5px 4px;font-weight:800;font-size:14px;color:var(--encre)}
+/* Recherche au clavier : --vh, hauteur libre au-dessus du clavier ; --vt, ce qu'iOS a déjà fait défiler */
+.saisie header,.saisie #onglets,.saisie #vide,.saisie #poignee,.saisie .chips,.saisie .mes{display:none}.saisie #feuille{top:calc(var(--vt,0px) + var(--sh) + 8px);bottom:auto;height:calc(var(--vh,100%) - var(--sh) - 16px);background:var(--plein)}.saisie #panneau{border:0;background:none}.saisie #scene{visibility:hidden}.saisie #contenu{padding-top:10px;padding-bottom:74px}.saisie .cher{position:sticky;top:10px;z-index:2;background:color-mix(in srgb,var(--doux) 13%,var(--plein))}
