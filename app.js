@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=33';
+import { creer, monde } from './monde.js?v=34';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -278,7 +278,9 @@ const ECRANS = {
       (miens.length ? `<section class="ligue miens"><h3>Mes équipes</h3>${miens.map(ligneMatch).join('')}</section>` : '') +
       (live.length ? `<section class="ligue live"><h3>${point}En direct</h3>${live.map(ligneMatch).join('')}</section>` : '') +
       (blocs.map(([l, r]) => { const un = l.src.length > 1 && new Set(r.map(m => m.lg)).size === 1; return `<section class="ligue"><h3>${logoComp(un ? r[0].lg : l.k)}${un ? COMPET[r[0].lg] : l.n}</h3>${r.map(ligneMatch).join('')}</section>`; }).join('') || (live.length || miens.length) && ' ' || `<div class="vide"><b>${absent ? 'Journée absente de l’aperçu' : 'Pas de match ce jour-là'}</b>${absent ? 'La version en ligne chargera toutes les dates.' : 'Tes championnats sont au repos.'}${bt(ap)}${bt(av)}</div>`) + `<p class="note">${source()}</p>`;
-    const s = C.querySelector('.jours'), b = s.querySelector('[aria-pressed=true]'); s.scrollLeft = sx ?? 0; const cx = b ? b.offsetLeft - s.clientWidth / 2 + 25 : 0; if (sx === undefined) s.scrollLeft = cx; else if (neuf) s.scrollTo({ left: cx, behavior: 'smooth' });
+    const s = C.querySelector('.jours'), b = s.querySelector('[aria-pressed=true]'); s.scrollLeft = sx ?? 0;
+    /* À l'arrivée, le jour montré est calé à gauche, sous son mois. Un autre jour touché ensuite se place au milieu ; aujourd'hui revient toujours à gauche */
+    const arrive = sx === undefined || recaler, g = b ? b.offsetLeft - 14 : 0, cx = sel === vrai() ? g : g + 39 - s.clientWidth / 2; recaler = false; if (arrive) s.scrollLeft = g; else if (neuf) s.scrollTo({ left: cx, behavior: 'smooth' });
   },
   joueurs(neuf) {
     const s = ici; if (neuf) { monde.scene('vestiaire'); delete C.dataset.rail; }
@@ -390,14 +392,18 @@ async function poser1(club, q) {
   const s = { e: 'question', club, q }; if (ici.e === 'question') { ici = s; dessiner(true); } else aller(s);
   await Promise.allSettled([q === 'chance' ? chargerXg(club) : chargerSaison(ligueDe(club)), q === 'qui' && effectif(club)]); s.pret = true; if (ici === s) dessiner();
 }
+/* Arriver sur Matchs : toujours aujourd'hui, toutes les compétitions, la date à gauche (choix de Santo) */
+let recaler = false;
+function arriver() { sel = vrai(); filtre = 'tout'; recaler = true; aller({ e: 'matchs' }); }
 async function choisirJour(j) { sel = j; const y = F.scrollTop; dessiner(true); F.scrollTop = Math.min(y, $('vide').offsetHeight); if (direct) try { await charger(j); if (sel === j && ici.e === 'matchs') dessiner(true); } catch {} }
 document.addEventListener('click', e => {
   /* À l'accueil, toucher la zone du club, hors des boutons, monte la feuille */
   if (ouvert1 && !ouvert && F.scrollTop < 20 && e.target.closest('#panneau') && !e.target.closest('#contenu button')) return monter(true);
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.aller && d.aller === ici.e && F.scrollTop > 20) ouvert1 ? monter(false) : glisser(0);
-  else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'matchs' ? { e: 'matchs' } : d.aller === 'joueurs' ? { e: 'joueurs', l: 'favoris', k: 'but', i: 0 } : { e: 'classement', l: pros()[0][0] });
-  else if (b.id === 'logo') { if (sel !== vrai()) { sel = vrai(); } filtre = 'tout'; aller({ e: 'matchs' }); }
+  else if (d.aller === 'matchs') arriver();
+  else if (d.aller) aller(d.aller === 'vestiaire' ? { e: 'vestiaire', l: 'favoris', i: 1 } : d.aller === 'joueurs' ? { e: 'joueurs', l: 'favoris', k: 'but', i: 0 } : { e: 'classement', l: pros()[0][0] });
+  else if (b.id === 'logo') arriver();
   else if (b.id === 'retour') reculer();
   else if (b.id === 'poignee') ouvert1 ? monter(F.scrollTop <= 20) : glisser(F.scrollTop > 20 ? 0 : cran());
   else if (b.id === 'mode') { prefs.theme = nuit() ? 'jour' : 'nuit'; garder(); theme(); }
@@ -538,7 +544,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) veri
 let auj = vrai();
 async function actualiser() {
   /* App restée ouverte depuis la veille : on revient à aujourd'hui */
-  if (auj !== vrai()) { if (sel === auj) sel = vrai(); auj = vrai(); }
+  if (auj !== vrai()) { if (sel === auj) { sel = vrai(); recaler = true; } auj = vrai(); }
   try { await charger(sel, true); if (sel !== auj) await charger(auj, true); dernierMaj = new Date(); direct = true; } catch { return; }
   await ouverte;
   await Promise.allSettled([completerFavs(), chargerBelge(), ...FAVS.map(l => chargerClassement(l.k)), ...[...new Set(favIds().map(ligueDe))].filter(l => l && !FAVS.some(f => f.k === l)).map(suivre)]); suivreIci();
@@ -547,6 +553,9 @@ async function actualiser() {
   montrer(); if (!rattrape) { rattrape = true; await rattraper(); montrer(); }
 }
 let rattrape = false;
+/* App rouverte après une demi-heure sur l'écran Matchs : c'est une nouvelle arrivée */
+let partie = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) partie = Date.now(); else if (ici.e === 'matchs' && partie && Date.now() - partie > 18e5) arriver(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) monde.son(false); else if (!$('son').hidden && $('son').ariaPressed === 'true') monde.son(true); if (!document.hidden && direct && Date.now() - dernierMaj > 6e4) actualiser(); });
 setInterval(() => { if (direct && !document.hidden && Object.values(cache.get(vrai()) || {}).flat().some(m => m?.etat === 'in' || m?.etat === 'pre' && new Date(m.date) < Date.now())) actualiser(); }, 3e4);
 
