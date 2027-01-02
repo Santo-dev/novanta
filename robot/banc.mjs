@@ -1,4 +1,0 @@
-import fs from 'fs'; import { lireTableau } from './presse.mjs';
-const B = 'https://www.tuttomercatoweb.com', g = async u => { const r = await fetch(u, { headers: { 'user-agent': 'Novanta/1.0 (+https://github.com/Santo-dev/novanta)' } }); if (!r.ok) throw Error(r.status + u); await new Promise(f => setTimeout(f, 1000)); return r.text(); };
-const U = new Set(); for (const x of (await g(`${B}/probabili-formazioni/`)).matchAll(/href="([^"#?]*\/probabili-formazioni\/[^"#?]*-(\d{6,}))"/g)) if (!/serie-a-ultime/.test(x[1])) U.add(new URL(x[1], B).href);
-const O = []; for (const u of [...U].slice(0, 110)) try { const h = await g(u), i = h.search(/PROBABILE\s+FORMAZIONE/); O.push({ u, L: lireTableau(h), brut: O.length < 3 ? h.replace(/<style[\s\S]*?<\/style>/g, '') : '' }); if (O.length > 3) break; } catch (e) { console.log(e.message); } fs.writeFileSync(process.argv[2], JSON.stringify(O));

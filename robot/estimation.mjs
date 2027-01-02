@@ -3,7 +3,8 @@
    2. Suspendus écartés : rouge au dernier match de championnat, ou cinquième jaune (sauf France, où la règle ne se vérifie pas dans les données).
    3. Le système le plus employé récemment est rempli au mieux : chances les plus fortes, chacun à un poste qu'il connaît. */
 const J1 = 864e5, UEFA = l => l.startsWith('uefa');
-export const COEF = { b: [], c: 0 };
+/* Réglés sur les 1 850 matchs de juillet 2026 au 2 janvier 2027. Ordre : celui de « v » dans traits() */
+export const COEF = { b: [0.479, 0.245, -0.113, -0.319, 1.001, 2.781, 1.601, -1.931, -1.262, -0.93, -0.47, 0.295, -0.205, 0.297, -0.028, 0.164, 0.196], c: -2.366 };
 export const rang = p => p === 'G' ? 0 : /^(CD|SW|LB|RB|LWB|RWB)/.test(p) ? 1 : /^DM/.test(p) ? 2 : /^(CM|LM|RM|M)/.test(p) ? 3 : /^AM/.test(p) ? 4 : 5;
 const bord = p => /^(LB|LM|LF|LWB)$|-L$/.test(p) ? -1 : /^(RB|RM|RF|RCF|RWB)$|-R$/.test(p) ? 1 : 0;
 /* Les matchs d'un club, du plus ancien au plus récent */
