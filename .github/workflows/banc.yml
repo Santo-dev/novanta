@@ -1,4 +1,4 @@
-name: Banc d'essai 2
+name: Banc d'essai 3
 on:
   push:
     branches: [main]
@@ -11,10 +11,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir sortie && node robot/banc.mjs sortie/histoire.json
+      - run: mkdir sortie && node robot/banc.mjs sortie/tmw.json
       - env:
           JETON: ${{ github.token }}
         run: |
-          cd sortie && git init -q && git add histoire.json
+          cd sortie && git init -q && git add tmw.json
           git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Histoire"
           git push -qf "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}" HEAD:banc

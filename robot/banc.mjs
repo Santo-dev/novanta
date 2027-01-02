@@ -1,3 +1,4 @@
-import fs from 'fs'; import { LIGUES, EUROPE, moisDe, calendrier, completerHistoire } from './histoire.mjs';
-const S = {}, M = moisDe(new Date('2026-07-15'), new Date()); let C = []; for (const l of [...LIGUES, ...EUROPE]) try { C.push(...await calendrier(l, M)); } catch (e) { console.log(l, e.message); }
-console.log(C.length, await completerHistoire(S, C)); fs.writeFileSync(process.argv[2], JSON.stringify(S));
+import fs from 'fs'; import { lireLignes, texte } from './onze.mjs';
+const B = 'https://www.tuttomercatoweb.com', g = async u => { const r = await fetch(u, { headers: { 'user-agent': 'Novanta/1.0 (+https://github.com/Santo-dev/novanta)' } }); if (!r.ok) throw Error(r.status + u); await new Promise(f => setTimeout(f, 1200)); return r.text(); };
+const U = new Set(); for (let p = 1; p <= 6; p++) try { for (const x of (await g(`${B}/probabili-formazioni/${p > 1 ? p + '/' : ''}`)).matchAll(/href="([^"#?]*probabili-formazioni-serie-a-[^"#?]*)"/g)) U.add(new URL(x[1], B).href); } catch (e) { console.log(e.message); }
+const O = []; for (const u of U) try { const L = lireLignes(texte(await g(u))); O.push({ u, L }); console.log(u, L.length); } catch (e) { console.log(e.message); } fs.writeFileSync(process.argv[2], JSON.stringify(O));
