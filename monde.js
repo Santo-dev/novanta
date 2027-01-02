@@ -2,7 +2,7 @@
    Tout est dessiné par le code, sans modèle à télécharger. Unités : mètres dans le stade. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=32';
+import { silhouette, poser, frapper, devier, regretter, feter, teter, plonger, lancer, eclairer } from './silhouettes.js?v=33';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V3 = THREE.Vector3, { PI, sin, cos, abs, min, max, hypot, sign, round, floor } = Math;
@@ -622,7 +622,14 @@ function placerCamAction(net) {
   if (vue === 'but') { p = new V3(58.5 * 1, 4.2, A.E.z * .4 - 1.2); t = new V3(c.x, 1.1, c.z); if (fete > 0) t.lerp(A.but.G.position, min(1, fete)); oeil.fov = 58; }
   if (vue === 'buteur') { const d = new V3().subVectors(A.E, A.S).setY(0).normalize(), q = A.t < A.T1 ? A.but.G.position : A.S; p = new V3(q.x - d.x * 6.2, 2.5, q.z - d.z * 6.2); t = A.t < A.T1 - .5 ? c.clone().lerp(A.E, .4) : new V3(A.E.x, 1.5, A.E.z * .7); if (fete > .5) { t.copy(A.but.G.position).setY(1.4); p.set(t.x - 5.5, 2.3, t.z - sign(A.S.z || 1) * 6); } oeil.fov = 56; }
   if (vue === 'ballon') { const v = balleA(A.t + .12, A, new V3()).sub(c); if (v.lengthSq() < 1e-5) v.set(1, 0, 0); v.setY(v.y * .4).normalize(); if (fete > 0) v.set(.8, 0, .3 * sign(A.E.z || 1)).normalize(); p = c.clone().addScaledVector(v, -4.4).add(new V3(0, 2.5, 0)); if (A.t < A.T1 + .1) p.addScaledVector(new V3(-v.z, 0, v.x), 1.7 * (1 - doux((A.t - A.T1 + .5) / .6) * .35)); t = c.clone().addScaledVector(v, 5); t.y += .3; oeil.fov = 66; }
-  oeil.pc.copy(p); oeil.tc.copy(t); if (net) { oeil.p.copy(p); oeil.t.copy(t); }
+  oeil.pc.copy(p); oeil.tc.copy(t); if (net) poserOeil();
+}
+/* Cadre posé d'un coup, sans mouvement d'approche : un but court n'attend pas la caméra */
+function poserOeil() { oeil.p.copy(oeil.pc); oeil.t.copy(oeil.tc); cam.fov = oeil.fov; cam.updateProjectionMatrix(); cam.position.copy(oeil.p); cam.lookAt(oeil.t); }
+/* Pendant que les vraies passes se chargent : déjà sur la pelouse, devant le but où l'action va finir, jamais dehors */
+function attendreBut(tir) {
+  const h = W / H < .8, S = tir ? terrain(tir[0] < 50 ? 100 - tir[0] : tir[0], tir[0] < 50 ? 100 - tir[1] : tir[1]) : new V3(40, 0, 0), p = new V3(S.x - (h ? 4 : 8), h ? 21 : 14, (h ? 37 : 34) * (cadreAspect() < .8 ? 1.28 : 1)), t = new V3(S.x, .8, S.z * .6);
+  oeil.fov = h ? 42 : 36; oeil.spot = 'attente'; regard(p, t); oeil.tc.copy(t); oeil.vit = 2; poserOeil(); reveil();
 }
 function camAction(dt) { placerCamAction(false); const k = 1 - Math.exp(-dt * (vue === 'ballon' ? 11 : 5)); oeil.p.lerp(oeil.pc, k); oeil.t.lerp(oeil.tc, 1 - Math.exp(-dt * 8)); cam.position.copy(oeil.p); cam.lookAt(oeil.t); fov(oeil.fov, dt); }
 function viderFigur() { figur.traverse(o => o.skeleton?.dispose()); vider(figur); figur.clear(); }
@@ -719,7 +726,7 @@ export const monde = {
   /* Ouverture de l'app : la barre reste vide un instant, puis les maillots glissent un à un sur la barre */
   pret() { return Promise.all(prets); }, entree() { reveil(); gele = false; portant.forEach((o, i) => { o.retard = .8 + min(i, 6) * .32; }); },
   get yBarre() { return (1 - new V3(0, 0, 0).project(cam).y) / 2 * H; },
-  gel(v) { gele = v; }, gestes, son: foule, scene(s) { scene = s; gele = false; reveil(); cam.near = s === 'stade' ? .4 : .05; cam.far = s === 'stade' ? 1600 : 60; cam.updateProjectionMatrix(); dernierFoyer = -1; if (s === 'vestiaire') finAction(); }, stade(k) { construireStade(k); }, spot: allerA, entrer() { oeil.p.set(-190, 120, 260); oeil.t.set(0, 0, 0); oeil.ang = .55; }, rejouer, compo: compo3D, finAction, vue(v) { vue = v; if (action) oeil.vit = 9; }, pause(v) { if (action) action.pause = v; }, get temps() { return action ? borne(action.t / (action.T2 + 3.8), 0, 1) : 0; },
+  gel(v) { gele = v; }, gestes, son: foule, scene(s) { scene = s; gele = false; reveil(); cam.near = s === 'stade' ? .4 : .05; cam.far = s === 'stade' ? 1600 : 60; cam.updateProjectionMatrix(); dernierFoyer = -1; if (s === 'vestiaire') finAction(); }, stade(k) { construireStade(k); }, spot: allerA, entrer() { oeil.p.set(-190, 120, 260); oeil.t.set(0, 0, 0); oeil.ang = .55; }, rejouer, attendreBut, compo: compo3D, finAction, vue(v) { vue = v; if (action) oeil.vit = 9; }, pause(v) { if (action) action.pause = v; }, get temps() { return action ? borne(action.t / (action.T2 + 3.8), 0, 1) : 0; },
   mode(n) { if (n === nuit) return; nuit = n; if (R) lumiere(); if (stade) construireStade(stade.userData.k); }, set surFoyer(f) { surFoyer = f; }, set surTouche(f) { surTouche = f; }, set surFin(f) { surFin = f; },
   toit(v, attente = 0) { toitC = v ? 1 : 0; toitT = attente; }, fermerToit() { toitC = toitU = 0; if (toitG) poserToit(); }, get couvert() { return !!toitG?.children.length; }, get toitOuvert() { return toitC === 1; },
   get infos() { return R.info.render; },

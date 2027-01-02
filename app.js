@@ -1,5 +1,5 @@
 /* Écrans et navigation. Les données viennent de donnees.js, la 3D de monde.js. */
-import { creer, monde } from './monde.js?v=32';
+import { creer, monde } from './monde.js?v=33';
 
 const E = document.documentElement, B = document.body, C = $('contenu'), F = $('feuille');
 const I = { video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="4.500"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800z"/></svg>', bal: '<svg class="bal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="pl" d="m12 7.800 4 2.900-1.500 4.700h-5L8 10.700z"/><path d="M12 3v4.800M16 10.700l4.600-1.600M14.500 15.400l2.800 3.900M9.500 15.400l-2.800 3.900M8 10.700 3.400 9.100"/></svg>', bas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>', play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l10.500-6.500z"/></svg>', stade: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v6c0 2.200 4 4 9 4s9-1.800 9-4V9"/></svg>', compo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="6" r="2"/></svg>', g: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', d: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>', sub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' };
@@ -202,7 +202,7 @@ async function lancerBut() {
   /* Les vraies passes d'abord : on leur laisse un instant pour arriver, puis on joue ce qu'on a */
   if (!e.jeu && suites.get(cleBut(m, e))?.s) suiteDuBut(m, e);
   if (!e.jeu) {
-    monde.stade(kit(m.h.id, {}, m.h.n)); monde.scene('stade'); monde.fermerToit(); monde.finAction(); const p = suiteDuBut(m, e);
+    monde.stade(kit(m.h.id, {}, m.h.n)); monde.scene('stade'); monde.fermerToit(); monde.finAction(); monde.attendreBut(e.tir); const p = suiteDuBut(m, e);
     await Promise.race([p, new Promise(f => setTimeout(f, 3500))]); if (n !== demande || ici.e !== 'buts') return; if (!e.jeu) p.then(() => n === demande && ici.e === 'buts' && e.jeu?.length && lancerBut());
     setTimeout(() => ici.e === 'buts' && dessiner(), 0);
   }
