@@ -57,4 +57,4 @@ async function lancer(sortie) {
   if (!lus) console.log('Aucune chaîne lue');
   if (JSON.stringify([D, etat]) === JSON.stringify([ancien.v, ancien.etat])) return console.log('Rien de nouveau'); fs.writeFileSync(sortie, JSON.stringify({ maj: new Date().toISOString(), v: D, etat })); console.log(Object.keys(D).length, 'résumés au total');
 }
-if (process.argv[2]) await lancer(process.argv[2]);
+if (/videos\.mjs$/.test(process.argv[1] || '') && process.argv[2]) await lancer(process.argv[2]);

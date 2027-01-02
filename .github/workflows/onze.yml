@@ -1,0 +1,31 @@
+name: Onze probables
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  push:
+    branches: [main]
+    paths: ['robot/onze.mjs', '.github/workflows/onze.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: onze
+jobs:
+  chercher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reprendre la liste actuelle
+        run: mkdir sortie && (git fetch -q origin onze && git show FETCH_HEAD:onze.json > sortie/onze.json || rm -f sortie/onze.json)
+      - name: Chercher les onze probables
+        run: |
+          cp sortie/onze.json /tmp/avant.json 2>/dev/null || true
+          node robot/onze.mjs sortie/onze.json
+      - name: Enregistrer s'il y a du nouveau
+        env:
+          JETON: ${{ github.token }}
+        run: |
+          cmp -s sortie/onze.json /tmp/avant.json && exit 0
+          cd sortie && git init -q && git add onze.json
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Onze probables"
+          git push -qf "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}" HEAD:onze
